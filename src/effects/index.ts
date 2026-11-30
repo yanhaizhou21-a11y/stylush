@@ -4,6 +4,7 @@ import { contourEffect } from './contour';
 import { dieCutEffect } from './dieCut';
 import { ditherEffect } from './dither';
 import { duotoneEffect } from './duotone';
+import { echoTunnelEffect } from './echoTunnel';
 import { edgeThermalEffect } from './edgeThermal';
 import { fragmentSlitEffect } from './fragmentSlit';
 import { grainEffect } from './grain';
@@ -16,6 +17,7 @@ import { pixelSortEffect } from './pixelSort';
 import { radialTypeEffect } from './radialType';
 import { rgbSplitEffect } from './rgbSplit';
 import { risographEffect } from './risograph';
+import { strokeRepeatEffect } from './strokeRepeat';
 import { typeMaskEffect } from './typeMask';
 import { vhsXeroxEffect } from './vhsXerox';
 import { voronoiEffect } from './voronoi';
@@ -43,6 +45,8 @@ export const EFFECTS: Readonly<Record<string, RegisteredEffect>> = {
   [dieCutEffect.id]: dieCutEffect as unknown as RegisteredEffect,
   [typeMaskEffect.id]: typeMaskEffect as unknown as RegisteredEffect,
   [radialTypeEffect.id]: radialTypeEffect as unknown as RegisteredEffect,
+  [echoTunnelEffect.id]: echoTunnelEffect as unknown as RegisteredEffect,
+  [strokeRepeatEffect.id]: strokeRepeatEffect as unknown as RegisteredEffect,
 };
 
 export function getEffectById(id: string): RegisteredEffect | undefined {
