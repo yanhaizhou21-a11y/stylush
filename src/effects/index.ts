@@ -1,5 +1,6 @@
 import type { Effect } from '../core/types';
 import { asciiEffect } from './ascii';
+import { auraGradientEffect } from './auraGradient';
 import { chromeTypeEffect } from './chromeType';
 import { contourEffect } from './contour';
 import { depthHeadlineEffect } from './depthHeadline';
@@ -10,6 +11,7 @@ import { echoTunnelEffect } from './echoTunnel';
 import { edgeThermalEffect } from './edgeThermal';
 import { extrudeTypeEffect } from './extrudeType';
 import { fragmentSlitEffect } from './fragmentSlit';
+import { frostedGlassEffect } from './frostedGlass';
 import { grainEffect } from './grain';
 import { halftoneEffect } from './halftone';
 import { inlineCutoutEffect } from './inlineCutout';
@@ -20,6 +22,7 @@ import { pixelSortEffect } from './pixelSort';
 import { radialTypeEffect } from './radialType';
 import { rgbSplitEffect } from './rgbSplit';
 import { risographEffect } from './risograph';
+import { slitScanVariantsEffect } from './slitScanVariants';
 import { strokeRepeatEffect } from './strokeRepeat';
 import { typeMaskEffect } from './typeMask';
 import { typeWarpEffect } from './typeWarp';
@@ -55,6 +58,9 @@ export const EFFECTS: Readonly<Record<string, RegisteredEffect>> = {
   [chromeTypeEffect.id]: chromeTypeEffect as unknown as RegisteredEffect,
   [extrudeTypeEffect.id]: extrudeTypeEffect as unknown as RegisteredEffect,
   [depthHeadlineEffect.id]: depthHeadlineEffect as unknown as RegisteredEffect,
+  [auraGradientEffect.id]: auraGradientEffect as unknown as RegisteredEffect,
+  [frostedGlassEffect.id]: frostedGlassEffect as unknown as RegisteredEffect,
+  [slitScanVariantsEffect.id]: slitScanVariantsEffect as unknown as RegisteredEffect,
 };
 
 export function getEffectById(id: string): RegisteredEffect | undefined {
