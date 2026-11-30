@@ -1,10 +1,12 @@
 import type { Effect } from '../core/types';
+import { asciiEffect } from './ascii';
 import { ditherEffect } from './dither';
 import { duotoneEffect } from './duotone';
 import { fragmentSlitEffect } from './fragmentSlit';
 import { grainEffect } from './grain';
 import { halftoneEffect } from './halftone';
 import { inlineCutoutEffect } from './inlineCutout';
+import { pixelSortEffect } from './pixelSort';
 import { rgbSplitEffect } from './rgbSplit';
 import { risographEffect } from './risograph';
 
@@ -19,6 +21,8 @@ export const EFFECTS: Readonly<Record<string, RegisteredEffect>> = {
   [duotoneEffect.id]: duotoneEffect as unknown as RegisteredEffect,
   [grainEffect.id]: grainEffect as unknown as RegisteredEffect,
   [risographEffect.id]: risographEffect as unknown as RegisteredEffect,
+  [pixelSortEffect.id]: pixelSortEffect as unknown as RegisteredEffect,
+  [asciiEffect.id]: asciiEffect as unknown as RegisteredEffect,
 };
 
 export function getEffectById(id: string): RegisteredEffect | undefined {

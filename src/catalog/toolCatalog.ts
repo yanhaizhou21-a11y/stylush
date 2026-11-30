@@ -63,8 +63,10 @@ export const TOOL_CATALOG: ReadonlyArray<ToolCatalogItem> = [
     name: 'PIXEL SORT',
     makes: 'luminance and hue-thresholded streak sorting',
     kind: 'pixel',
-    status: 'planned',
+    status: 'live',
     phase: 2,
+    effectId: 'pixelSort',
+    defaultDemo: 'botanical',
   },
   {
     id: 'rgbSplit',
@@ -116,8 +118,10 @@ export const TOOL_CATALOG: ReadonlyArray<ToolCatalogItem> = [
     name: 'ASCII MODE',
     makes: 'monospace glyph density matrix from luminance',
     kind: 'type',
-    status: 'planned',
+    status: 'live',
     phase: 2,
+    effectId: 'ascii',
+    defaultDemo: 'crosswalk',
   },
   {
     id: 'displacement',
