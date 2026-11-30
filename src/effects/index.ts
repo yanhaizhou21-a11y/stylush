@@ -7,12 +7,14 @@ import { fragmentSlitEffect } from './fragmentSlit';
 import { grainEffect } from './grain';
 import { halftoneEffect } from './halftone';
 import { inlineCutoutEffect } from './inlineCutout';
+import { kaleidoscopeEffect } from './kaleidoscope';
 import { lineScanEffect } from './lineScan';
 import { liquidWarpEffect } from './liquidWarp';
 import { pixelSortEffect } from './pixelSort';
 import { rgbSplitEffect } from './rgbSplit';
 import { risographEffect } from './risograph';
 import { vhsXeroxEffect } from './vhsXerox';
+import { voronoiEffect } from './voronoi';
 
 export type RegisteredEffect = Effect<Record<string, unknown>>;
 
@@ -31,6 +33,8 @@ export const EFFECTS: Readonly<Record<string, RegisteredEffect>> = {
   [vhsXeroxEffect.id]: vhsXeroxEffect as unknown as RegisteredEffect,
   [contourEffect.id]: contourEffect as unknown as RegisteredEffect,
   [lineScanEffect.id]: lineScanEffect as unknown as RegisteredEffect,
+  [voronoiEffect.id]: voronoiEffect as unknown as RegisteredEffect,
+  [kaleidoscopeEffect.id]: kaleidoscopeEffect as unknown as RegisteredEffect,
 };
 
 export function getEffectById(id: string): RegisteredEffect | undefined {
