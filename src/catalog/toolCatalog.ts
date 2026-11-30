@@ -41,8 +41,10 @@ export const TOOL_CATALOG: ReadonlyArray<ToolCatalogItem> = [
     name: 'HALFTONE',
     makes: 'dot, line, CMYK rosette, and mezzotint screens',
     kind: 'pixel',
-    status: 'planned',
+    status: 'live',
     phase: 2,
+    effectId: 'halftone',
+    defaultDemo: 'botanical',
   },
   {
     id: 'dither',
