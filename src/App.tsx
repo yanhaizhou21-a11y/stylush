@@ -177,7 +177,13 @@ export function App() {
           minPadding: p.minPadding,
         };
       }
-      return { id: l.id, effectId: l.effectId, seed: l.seed };
+      return {
+        id: l.id,
+        effectId: l.effectId,
+        visible: l.visible,
+        scope: l.scope,
+        seed: l.seed,
+      };
     }),
   );
 
@@ -226,6 +232,20 @@ export function App() {
                 aspectVariance: p.aspectVariance / 100,
                 minPadding: p.minPadding,
                 manualCutouts: [],
+              });
+              if (!cancelled && mask) {
+                setLayerMask(layer.id, mask);
+              }
+            } else if (layer.scope !== 'whole') {
+              const mask = await provider.scanSubdivision(layer.id, {
+                sourceId,
+                seed: layer.seed,
+                splitMode: 'bsp',
+                maxDepth: 6,
+                sensitivity: 68,
+                minCellSize: 34,
+                isolateBg: true,
+                bgThreshold: 34,
               });
               if (!cancelled && mask) {
                 setLayerMask(layer.id, mask);
