@@ -14,6 +14,9 @@ interface StudioViewProps {
   onUploadFile: (file: File) => void;
   onLoadDemo: (demo: 'botanical' | 'crosswalk') => void;
   onExportPng: (scale: ExportScale) => Promise<void>;
+  onExportPsd: () => Promise<void>;
+  onExportWebm: () => Promise<void>;
+  onBatchFiles: (files: FileList) => void;
   onShareUrl: () => void;
 }
 
@@ -21,11 +24,17 @@ export function StudioView({
   onUploadFile,
   onLoadDemo,
   onExportPng,
+  onExportPsd,
+  onExportWebm,
+  onBatchFiles,
   onShareUrl,
 }: StudioViewProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const batchInputRef = useRef<HTMLInputElement | null>(null);
   const [exportScale, setExportScale] = useState<ExportScale>(1);
   const [isExporting, setIsExporting] = useState(false);
+  const [isExportingPsd, setIsExportingPsd] = useState(false);
+  const [isExportingWebm, setIsExportingWebm] = useState(false);
 
   const theme = useStudioStore((s) => s.theme);
   const workingSource = useStudioStore((s) => s.workingSource);
@@ -70,6 +79,26 @@ export function StudioView({
     }
   };
 
+  const handleExportPsdClick = async () => {
+    if (isExportingPsd) return;
+    setIsExportingPsd(true);
+    try {
+      await onExportPsd();
+    } finally {
+      setIsExportingPsd(false);
+    }
+  };
+
+  const handleExportWebmClick = async () => {
+    if (isExportingWebm) return;
+    setIsExportingWebm(true);
+    try {
+      await onExportWebm();
+    } finally {
+      setIsExportingWebm(false);
+    }
+  };
+
   return (
     <div className="min-h-screen lg:h-screen lg:overflow-hidden bg-[var(--bg-page)] text-[var(--ink-primary)] flex flex-col">
       <input
@@ -81,6 +110,20 @@ export function StudioView({
           const file = e.target.files?.[0];
           if (file) {
             onUploadFile(file);
+            e.target.value = '';
+          }
+        }}
+      />
+      <input
+        ref={batchInputRef}
+        type="file"
+        multiple
+        accept="image/*"
+        className="hidden"
+        onChange={(e) => {
+          const files = e.target.files;
+          if (files && files.length > 0) {
+            onBatchFiles(files);
             e.target.value = '';
           }
         }}
@@ -281,6 +324,32 @@ export function StudioView({
             >
               {isExporting ? 'EXPORTING…' : 'EXPORT PNG'}
             </button>
+
+            <div className="grid grid-cols-3 gap-1.5">
+              <button
+                type="button"
+                disabled={isExportingPsd}
+                onClick={() => void handleExportPsdClick()}
+                className="py-1.5 px-2 rounded-full border border-[var(--border-strong)] font-mono text-[10px] uppercase tracking-wider text-[var(--ink-primary)] hover:bg-[var(--bg-surface)] disabled:opacity-50 transition"
+              >
+                {isExportingPsd ? 'PSD…' : 'PSD'}
+              </button>
+              <button
+                type="button"
+                disabled={isExportingWebm}
+                onClick={() => void handleExportWebmClick()}
+                className="py-1.5 px-2 rounded-full border border-[var(--border-strong)] font-mono text-[10px] uppercase tracking-wider text-[var(--ink-primary)] hover:bg-[var(--bg-surface)] disabled:opacity-50 transition"
+              >
+                {isExportingWebm ? 'REC…' : 'WEBM'}
+              </button>
+              <button
+                type="button"
+                onClick={() => batchInputRef.current?.click()}
+                className="py-1.5 px-2 rounded-full border border-[var(--border-strong)] font-mono text-[10px] uppercase tracking-wider text-[var(--ink-primary)] hover:bg-[var(--bg-surface)] transition"
+              >
+                BATCH
+              </button>
+            </div>
           </div>
         </aside>
 
@@ -356,6 +425,21 @@ export function StudioView({
                     className="min-h-[44px] rounded-md border border-[var(--border-strong)] font-mono text-xs"
                   >
                     Crosswalk Demo
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isExportingPsd}
+                    onClick={() => void handleExportPsdClick()}
+                    className="min-h-[44px] rounded-md border border-[var(--border-strong)] font-mono text-xs disabled:opacity-50"
+                  >
+                    {isExportingPsd ? 'Exporting PSD…' : 'Export PSD'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => batchInputRef.current?.click()}
+                    className="min-h-[44px] rounded-md border border-[var(--border-strong)] font-mono text-xs"
+                  >
+                    Batch Apply
                   </button>
                 </div>
                 <PresetPanel />

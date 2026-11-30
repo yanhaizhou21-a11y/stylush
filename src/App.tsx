@@ -9,7 +9,10 @@ import {
   parseTextTokens,
   type InlineCutoutParams,
 } from './effects/inlineCutout';
+import { runBatchPresetExport } from './export/batch';
 import { exportCanvasPng } from './export/png';
+import { downloadLayeredPsd } from './export/psd';
+import { exportAnimatedWebm } from './export/video';
 import { decodeLayersFromHash, encodeLayersToHash } from './presets/urlHash';
 import { useStudioStore } from './state/studioStore';
 import { IndexView } from './ui/IndexView';
@@ -131,7 +134,7 @@ export function App() {
       } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'y') {
         e.preventDefault();
         redo();
-      } else if (e.code === 'Space') {
+      } else if (e.code === 'Space' || (!e.metaKey && !e.ctrlKey && e.key.toLowerCase() === 'r')) {
         e.preventDefault();
         const activeLayer = layers.find((l) => l.id === selectedLayerId) ?? layers[0];
         if (activeLayer) {
@@ -308,6 +311,71 @@ export function App() {
     [masterSource, workingSource, layers, masksByLayerId, selectedLayerId, showToast],
   );
 
+  const handleExportPsd = useCallback(async () => {
+    if (!masterSource || !workingSource) return;
+    try {
+      const baseSize = resolveCanvasSize(
+        workingSource.width,
+        workingSource.height,
+        layers,
+      );
+      const activeLayer = layers.find((l) => l.id === selectedLayerId) ?? layers[0];
+      await downloadLayeredPsd({
+        masterSource,
+        layers,
+        masksByLayerId,
+        width: baseSize.width,
+        height: baseSize.height,
+        filename: `STYLUSH-${activeLayer?.seed ?? 4091}.psd`,
+      });
+      showToast('Exported layered PSD');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'PSD export failed';
+      showToast(`PSD export failed: ${msg}`);
+    }
+  }, [masterSource, workingSource, layers, masksByLayerId, selectedLayerId, showToast]);
+
+  const handleExportWebm = useCallback(async () => {
+    if (!workingSource) return;
+    try {
+      const baseSize = resolveCanvasSize(
+        workingSource.width,
+        workingSource.height,
+        layers,
+      );
+      const activeLayer = layers.find((l) => l.id === selectedLayerId) ?? layers[0];
+      showToast('Recording 24-frame WebM loop…');
+      await exportAnimatedWebm({
+        masterSource: workingSource,
+        layers,
+        masksByLayerId,
+        width: baseSize.width,
+        height: baseSize.height,
+        frames: 24,
+        fps: 12,
+        filename: `STYLUSH-${activeLayer?.seed ?? 4091}-loop.webm`,
+      });
+      showToast('Exported WebM loop');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'WebM export failed';
+      showToast(`WebM export failed: ${msg}`);
+    }
+  }, [workingSource, layers, masksByLayerId, selectedLayerId, showToast]);
+
+  const handleBatchFiles = useCallback(
+    async (files: FileList) => {
+      if (files.length === 0) return;
+      showToast(`Batch applying preset to ${files.length} image(s)…`);
+      const res = await runBatchPresetExport({ files, layers, scale: 1 });
+      if (res.failed > 0) {
+        showToast(`Batch done: ${res.succeeded} exported, ${res.failed} failed`);
+      } else {
+        showToast(`Batch exported ${res.succeeded} PNG(s)`);
+      }
+    },
+    [layers, showToast],
+  );
+
   const handleShareUrl = useCallback(() => {
     const hash = encodeLayersToHash(layers);
     window.history.replaceState(null, '', hash);
@@ -330,6 +398,9 @@ export function App() {
           onUploadFile={(f) => void handleUploadFile(f)}
           onLoadDemo={(d) => void loadDemo(d)}
           onExportPng={handleExportPng}
+          onExportPsd={handleExportPsd}
+          onExportWebm={handleExportWebm}
+          onBatchFiles={(files) => void handleBatchFiles(files)}
           onShareUrl={handleShareUrl}
         />
       )}
