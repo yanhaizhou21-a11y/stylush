@@ -3,6 +3,7 @@ import { asciiEffect } from './ascii';
 import { auraGradientEffect } from './auraGradient';
 import { chromeTypeEffect } from './chromeType';
 import { contourEffect } from './contour';
+import { cvTelemetryEffect } from './cvTelemetry';
 import { depthHeadlineEffect } from './depthHeadline';
 import { dieCutEffect } from './dieCut';
 import { ditherEffect } from './dither';
@@ -24,6 +25,7 @@ import { rgbSplitEffect } from './rgbSplit';
 import { risographEffect } from './risograph';
 import { slitScanVariantsEffect } from './slitScanVariants';
 import { strokeRepeatEffect } from './strokeRepeat';
+import { swissGridEffect } from './swissGrid';
 import { typeMaskEffect } from './typeMask';
 import { typeWarpEffect } from './typeWarp';
 import { vhsXeroxEffect } from './vhsXerox';
@@ -61,6 +63,8 @@ export const EFFECTS: Readonly<Record<string, RegisteredEffect>> = {
   [auraGradientEffect.id]: auraGradientEffect as unknown as RegisteredEffect,
   [frostedGlassEffect.id]: frostedGlassEffect as unknown as RegisteredEffect,
   [slitScanVariantsEffect.id]: slitScanVariantsEffect as unknown as RegisteredEffect,
+  [cvTelemetryEffect.id]: cvTelemetryEffect as unknown as RegisteredEffect,
+  [swissGridEffect.id]: swissGridEffect as unknown as RegisteredEffect,
 };
 
 export function getEffectById(id: string): RegisteredEffect | undefined {

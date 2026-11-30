@@ -338,8 +338,10 @@ export const TOOL_CATALOG: ReadonlyArray<ToolCatalogItem> = [
     name: 'CV HUD',
     makes: 'tracking crosshairs, bounding boxes, and data tags',
     kind: 'overlay',
-    status: 'planned',
+    status: 'live',
     phase: 5,
+    effectId: 'cvTelemetry',
+    defaultDemo: 'crosswalk',
   },
   {
     id: 'swissGrid',
@@ -347,7 +349,9 @@ export const TOOL_CATALOG: ReadonlyArray<ToolCatalogItem> = [
     name: 'SWISS GRID',
     makes: 'modular Bauhaus layout guides and aura gradients',
     kind: 'overlay',
-    status: 'planned',
+    status: 'live',
     phase: 5,
+    effectId: 'swissGrid',
+    defaultDemo: 'botanical',
   },
 ];
