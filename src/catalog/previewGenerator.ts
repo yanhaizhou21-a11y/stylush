@@ -13,6 +13,7 @@ import {
   parseTextTokens,
   type InlineCutoutParams,
 } from '../effects/inlineCutout';
+import { TOOL_CATALOG } from './toolCatalog';
 
 const previewCache = new Map<string, string>();
 const inflightCache = new Map<string, Promise<string | null>>();
@@ -81,8 +82,11 @@ export function getEffectPreviewUrl(effectId: string): Promise<string | null> {
         await document.fonts.ready;
       }
 
+      const catalogEntry = TOOL_CATALOG.find(
+        (item) => item.effectId === effectId || item.id === effectId,
+      );
       const source =
-        effectId === 'inlineCutout'
+        catalogEntry?.defaultDemo === 'crosswalk'
           ? await generateCrosswalkDemo()
           : await generateBotanicalDemo();
 

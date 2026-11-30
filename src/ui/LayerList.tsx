@@ -1,8 +1,9 @@
 import * as Select from '@radix-ui/react-select';
 import * as Slider from '@radix-ui/react-slider';
 import type { BlendMode, EffectScope } from '../core/types';
-import { listEffects } from '../effects';
+import { getEffectById } from '../effects';
 import { useStudioStore } from '../state/studioStore';
+import { EffectPicker } from './EffectPicker';
 
 export function LayerList() {
   const layers = useStudioStore((s) => s.layers);
@@ -17,8 +18,10 @@ export function LayerList() {
   const setLayerScope = useStudioStore((s) => s.setLayerScope);
   const commitHistorySnapshot = useStudioStore((s) => s.commitHistorySnapshot);
 
-  const effects = listEffects();
   const selectedLayer = layers.find((l) => l.id === selectedLayerId) ?? layers[0];
+  const selectedCategory = selectedLayer
+    ? getEffectById(selectedLayer.effectId)?.category
+    : undefined;
 
   return (
     <div className="space-y-3">
@@ -26,18 +29,10 @@ export function LayerList() {
         <span className="font-mono text-[10px] uppercase tracking-widest text-[var(--ink-muted)]">
           LAYERS ({layers.length})
         </span>
-        <div className="flex items-center gap-1">
-          {effects.map((eff) => (
-            <button
-              key={eff.id}
-              type="button"
-              onClick={() => addLayer(eff.id)}
-              className="min-h-[30px] px-2 py-1 rounded-full bg-[var(--bg-surface)] border border-[var(--border-strong)] font-mono text-[10px] text-[var(--ink-primary)] hover:opacity-80 transition"
-            >
-              + {eff.name.split(' ')[0]}
-            </button>
-          ))}
-        </div>
+        <EffectPicker
+          initialCategory={selectedCategory}
+          onSelect={(effectId) => addLayer(effectId)}
+        />
       </div>
 
       <div className="space-y-1.5 max-h-40 overflow-y-auto pr-0.5">
