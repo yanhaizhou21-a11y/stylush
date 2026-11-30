@@ -6,9 +6,11 @@ import { fragmentSlitEffect } from './fragmentSlit';
 import { grainEffect } from './grain';
 import { halftoneEffect } from './halftone';
 import { inlineCutoutEffect } from './inlineCutout';
+import { liquidWarpEffect } from './liquidWarp';
 import { pixelSortEffect } from './pixelSort';
 import { rgbSplitEffect } from './rgbSplit';
 import { risographEffect } from './risograph';
+import { vhsXeroxEffect } from './vhsXerox';
 
 export type RegisteredEffect = Effect<Record<string, unknown>>;
 
@@ -23,6 +25,8 @@ export const EFFECTS: Readonly<Record<string, RegisteredEffect>> = {
   [risographEffect.id]: risographEffect as unknown as RegisteredEffect,
   [pixelSortEffect.id]: pixelSortEffect as unknown as RegisteredEffect,
   [asciiEffect.id]: asciiEffect as unknown as RegisteredEffect,
+  [liquidWarpEffect.id]: liquidWarpEffect as unknown as RegisteredEffect,
+  [vhsXeroxEffect.id]: vhsXeroxEffect as unknown as RegisteredEffect,
 };
 
 export function getEffectById(id: string): RegisteredEffect | undefined {

@@ -5,21 +5,16 @@ import { validateParamDefaults } from '../core/paramSchema';
 import { decodeLayersFromHash, encodeLayersToHash } from '../presets/urlHash';
 import { getEffectById, listEffects } from './index';
 
-describe('Phase 2 effect registry & catalog integrity', () => {
-  it('registers all 10 Phase 1 + Phase 2 effects', () => {
-    const ids = listEffects().map((e) => e.id).sort();
-    expect(ids).toEqual([
-      'ascii',
-      'dither',
-      'duotone',
-      'fragmentSlit',
-      'grain',
-      'halftone',
-      'inlineCutout',
-      'pixelSort',
-      'rgbSplit',
-      'risograph',
-    ]);
+describe('Effect registry & catalog integrity', () => {
+  it('registers all live catalog effects without mismatches', () => {
+    const registeredIds = listEffects().map((e) => e.id).sort();
+    const liveCatalogIds = TOOL_CATALOG.filter((item) => item.status === 'live')
+      .map((item) => item.effectId)
+      .filter((id): id is string => Boolean(id))
+      .sort();
+
+    expect(registeredIds.length).toBeGreaterThanOrEqual(10);
+    expect(registeredIds).toEqual(liveCatalogIds);
   });
 
   it('validates ParamSchema defaults and URL hash round-trip for every effect', () => {
@@ -41,7 +36,7 @@ describe('Phase 2 effect registry & catalog integrity', () => {
 
   it('ensures every live TOOL_CATALOG entry maps to a registered effect', () => {
     const liveItems = TOOL_CATALOG.filter((item) => item.status === 'live');
-    expect(liveItems.length).toBe(10);
+    expect(liveItems.length).toBeGreaterThanOrEqual(10);
 
     for (const item of liveItems) {
       expect(item.effectId).toBeTruthy();
