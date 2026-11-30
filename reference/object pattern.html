@@ -1,0 +1,1553 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FRGMNT // Generative Object Scanner & Fragmentation Studio</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        studio: {
+                            bg: '#09090b',
+                            panel: '#111114',
+                            surface: '#18181b',
+                            border: '#27272a',
+                            accent: '#f4f4f5',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Custom sleek range sliders and scrollbars for studio feel */
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background-color: #09090b;
+            color: #fafafa;
+            overflow-x: hidden;
+        }
+
+        /* Subtle dot grid for canvas stage */
+        .canvas-stage {
+            background-color: #0c0c0f;
+            background-image: radial-gradient(#27272a 1px, transparent 1px);
+            background-size: 20px 20px;
+        }
+
+        /* Custom Range Input */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 4px;
+            background: #27272a;
+            border-radius: 999px;
+            outline: none;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: #fafafa;
+            border: 2px solid #09090b;
+            cursor: pointer;
+            box-shadow: 0 0 0 1px #52525b;
+            transition: transform 0.12s ease, background-color 0.12s ease;
+        }
+
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.18);
+            background: #38bdf8;
+        }
+
+        input[type="range"]::-moz-range-thumb {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: #fafafa;
+            border: 2px solid #09090b;
+            cursor: pointer;
+            box-shadow: 0 0 0 1px #52525b;
+        }
+
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #111114;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #27272a;
+            border-radius: 999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #3f3f46;
+        }
+
+        /* Drag-over highlight */
+        .drop-active {
+            outline: 2px dashed #38bdf8 !important;
+            outline-offset: -8px;
+            background-color: rgba(56, 189, 248, 0.06) !important;
+        }
+    </style>
+</head>
+<body class="font-sans antialiased min-h-screen flex flex-col lg:h-screen lg:overflow-hidden selection:bg-sky-500/30 selection:text-sky-200">
+
+    <!-- ==================== TOP STUDIO HEADER ==================== -->
+    <header class="h-14 border-b border-studio-border bg-studio-panel/95 backdrop-blur-md px-3 sm:px-5 flex items-center justify-between gap-2 shrink-0 z-30">
+        <!-- Brand & Status -->
+        <div class="flex items-center gap-3">
+            <div class="w-8 h-8 rounded-lg bg-zinc-100 text-zinc-950 flex items-center justify-center font-extrabold text-xs tracking-tighter shadow-sm">
+                FR
+            </div>
+            <div class="leading-tight">
+                <div class="flex items-center gap-2">
+                    <h1 class="text-sm font-bold tracking-tight text-zinc-100">FRGMNT</h1>
+                    <span class="hidden sm:inline-block text-[10px] font-mono px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400 border border-zinc-700/60">v1.0 PROTOTYPE</span>
+                </div>
+                <p class="text-[11px] text-zinc-500 hidden sm:block">Object Scanner &amp; Quadtree Slit-Scan Engine</p>
+            </div>
+        </div>
+
+        <!-- Center Quick Actions -->
+        <div class="flex items-center gap-1.5 sm:gap-2">
+            <label for="imageUploadInput" class="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-studio-surface hover:bg-zinc-800 border border-studio-border text-xs font-medium text-zinc-200 transition active:scale-95">
+                <svg class="w-3.5 h-3.5 text-sky-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+                <span>Upload</span>
+                <input id="imageUploadInput" type="file" accept="image/*" class="hidden">
+            </label>
+
+            <button id="btnScanObject" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/40 text-sky-300 text-xs font-semibold transition active:scale-95">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 7V5a2 2 0 012-2h2m10 0h2a2 2 0 012 2v2m0 10v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2M7 12h10"/></svg>
+                <span class="hidden sm:inline">Scan Object</span>
+                <span class="sm:hidden">Scan</span>
+            </button>
+
+            <button id="btnRandomize" title="Randomize Seed" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-studio-surface hover:bg-zinc-800 border border-studio-border text-xs font-medium text-zinc-300 transition active:scale-95">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                <span class="hidden md:inline">Seed</span>
+            </button>
+
+            <button id="btnCompare" title="Hold to view original" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-studio-surface hover:bg-zinc-800 border border-studio-border text-xs font-medium text-zinc-300 transition select-none">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                <span class="hidden md:inline">Original</span>
+            </button>
+        </div>
+
+        <!-- Export -->
+        <div class="flex items-center gap-2">
+            <button id="btnExport" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-zinc-100 hover:bg-white text-zinc-950 text-xs font-bold shadow-sm transition active:scale-95">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                <span>Export PNG</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- ==================== MAIN WORKSPACE ==================== -->
+    <main class="flex-1 flex flex-col lg:flex-row min-h-0">
+
+        <!-- LEFT/CENTER INTERACTIVE CANVAS VIEWPORT -->
+        <section id="dropZone" class="canvas-stage relative flex-1 flex flex-col items-center justify-center p-4 sm:p-6 min-h-[52vh] lg:min-h-0 overflow-hidden transition-colors">
+
+            <!-- Floating Telemetry HUD (Top-Left) -->
+            <div class="absolute top-3 left-3 z-20 flex flex-wrap items-center gap-1.5 pointer-events-none">
+                <div class="px-2.5 py-1 rounded-md bg-studio-panel/85 backdrop-blur border border-studio-border text-[11px] font-mono text-zinc-300 flex items-center gap-2">
+                    <span id="statusDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                    <span id="statusText">READY</span>
+                </div>
+                <div class="px-2.5 py-1 rounded-md bg-studio-panel/85 backdrop-blur border border-studio-border text-[11px] font-mono text-zinc-400">
+                    CELLS: <span id="statCells" class="text-zinc-100">0</span>
+                </div>
+                <div class="hidden sm:block px-2.5 py-1 rounded-md bg-studio-panel/85 backdrop-blur border border-studio-border text-[11px] font-mono text-zinc-400">
+                    RES: <span id="statRes" class="text-zinc-100">0×0</span>
+                </div>
+            </div>
+
+            <!-- Floating Drop Hint (Bottom-Left) -->
+            <div class="absolute bottom-3 left-3 z-20 hidden sm:flex items-center gap-2 px-2.5 py-1 rounded-md bg-studio-panel/80 backdrop-blur border border-studio-border text-[11px] text-zinc-400 pointer-events-none">
+                <span>Drop any photo onto canvas</span>
+                <span class="text-zinc-600">•</span>
+                <span>Built-in Botanical Demo loaded</span>
+            </div>
+
+            <!-- Canvas Container with crisp framing -->
+            <div id="canvasWrapper" class="relative max-w-full max-h-full flex items-center justify-center rounded-xl shadow-2xl shadow-black/70 ring-1 ring-zinc-800 overflow-hidden bg-white">
+                <canvas id="mainCanvas" class="block max-w-full max-h-[65vh] lg:max-h-[calc(100vh-8.5rem)] w-auto h-auto object-contain"></canvas>
+                <!-- Overlay Canvas used strictly for live object scanning laser/HUD animation -->
+                <canvas id="scanOverlayCanvas" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
+            </div>
+        </section>
+
+        <!-- RIGHT INSPECTOR PANEL (Effect.app Inspired Pro Controls) -->
+        <aside class="w-full lg:w-[350px] xl:w-[370px] border-t lg:border-t-0 lg:border-l border-studio-border bg-studio-panel flex flex-col shrink-0 lg:h-full overflow-hidden">
+
+            <!-- Inspector Tabs -->
+            <div class="grid grid-cols-3 border-b border-studio-border bg-studio-surface/60 p-1.5 gap-1 shrink-0">
+                <button data-tab="scan" class="tab-btn active-tab px-2 py-1.5 rounded-md text-xs font-semibold transition bg-zinc-800 text-zinc-100 shadow-sm">
+                    Scan &amp; Grid
+                </button>
+                <button data-tab="smear" class="tab-btn px-2 py-1.5 rounded-md text-xs font-semibold transition text-zinc-400 hover:text-zinc-200">
+                    Fragment
+                </button>
+                <button data-tab="type" class="tab-btn px-2 py-1.5 rounded-md text-xs font-semibold transition text-zinc-400 hover:text-zinc-200">
+                    Typography
+                </button>
+            </div>
+
+            <!-- Scrollable Inspector Content -->
+            <div class="flex-1 overflow-y-auto p-4 space-y-5">
+
+                <!-- PRESETS BAR (Always visible at top of inspector) -->
+                <div>
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-[11px] font-mono uppercase tracking-wider text-zinc-400">Presets</span>
+                        <button id="btnLoadDemo" class="text-[11px] text-sky-400 hover:text-sky-300 font-medium transition">Load Flower Demo</button>
+                    </div>
+                    <div class="grid grid-cols-2 gap-1.5">
+                        <button data-preset="editorial" class="preset-btn px-2.5 py-2 rounded-lg bg-studio-surface hover:bg-zinc-800 border border-sky-500/50 text-left transition">
+                            <div class="text-xs font-semibold text-zinc-100">Editorial Cutout</div>
+                            <div class="text-[10px] text-zinc-400">White void + slit bands</div>
+                        </button>
+                        <button data-preset="botanical" class="preset-btn px-2.5 py-2 rounded-lg bg-studio-surface hover:bg-zinc-800 border border-studio-border text-left transition">
+                            <div class="text-xs font-semibold text-zinc-100">Full-Bleed Glitch</div>
+                            <div class="text-[10px] text-zinc-400">Dense floral smear</div>
+                        </button>
+                        <button data-preset="minimal" class="preset-btn px-2.5 py-2 rounded-lg bg-studio-surface hover:bg-zinc-800 border border-studio-border text-left transition">
+                            <div class="text-xs font-semibold text-zinc-100">Swiss Minimal</div>
+                            <div class="text-[10px] text-zinc-400">Macro blocks + type</div>
+                        </button>
+                        <button data-preset="datascan" class="preset-btn px-2.5 py-2 rounded-lg bg-studio-surface hover:bg-zinc-800 border border-studio-border text-left transition">
+                            <div class="text-xs font-semibold text-zinc-100">CV Telemetry</div>
+                            <div class="text-[10px] text-zinc-400">Wireframe + fine scan</div>
+                        </button>
+                    </div>
+                </div>
+
+                <hr class="border-studio-border">
+
+                <!-- ==================== TAB 1: SCAN & SUBDIVISION ==================== -->
+                <div id="tab-scan" class="tab-panel space-y-4">
+                    <div class="flex items-center justify-between">
+                        <h2 class="text-xs font-semibold uppercase tracking-wider text-zinc-300">Object Detection &amp; Quadtree</h2>
+                        <span class="text-[10px] font-mono text-zinc-500">CV-ENGINE</span>
+                    </div>
+
+                    <!-- Subdivision Algorithm -->
+                    <div class="space-y-1.5">
+                        <label class="text-xs text-zinc-400 block">Subdivision Structure</label>
+                        <div class="grid grid-cols-2 gap-1.5">
+                            <button data-split="bsp" class="split-mode-btn px-2.5 py-1.5 rounded-lg text-xs font-medium border border-sky-500/60 bg-sky-500/10 text-sky-200 transition">
+                                Asymmetric BSP
+                            </button>
+                            <button data-split="quad" class="split-mode-btn px-2.5 py-1.5 rounded-lg text-xs font-medium border border-studio-border bg-studio-surface text-zinc-400 hover:text-zinc-200 transition">
+                                Pure Quadtree
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Max Depth -->
+                    <div class="space-y-1.5">
+                        <div class="flex justify-between text-xs">
+                            <span class="text-zinc-300">Scan Depth</span>
+                            <span id="valMaxDepth" class="font-mono text-zinc-400">6</span>
+                        </div>
+                        <input id="ctrlMaxDepth" type="range" min="3" max="8" step="1" value="6">
+                    </div>
+
+                    <!-- Detail Sensitivity (Variance Threshold) -->
+                    <div class="space-y-1.5">
+                        <div class="flex justify-between text-xs">
+                            <span class="text-zinc-300">Edge / Detail Sensitivity</span>
+                            <span id="valSensitivity" class="font-mono text-zinc-400">68%</span>
+                        </div>
+                        <input id="ctrlSensitivity" type="range" min="10" max="95" step="1" value="68">
+                    </div>
+
+                    <!-- Min Cell Size -->
+                    <div class="space-y-1.5">
+                        <div class="flex justify-between text-xs">
+                            <span class="text-zinc-300">Min Cell Size</span>
+                            <span id="valMinCell" class="font-mono text-zinc-400">34px</span>
+                        </div>
+                        <input id="ctrlMinCell" type="range" min="18" max="96" step="2" value="34">
+                    </div>
+
+                    <!-- Object Isolation (Background Cutout) -->
+                    <div class="p-3 rounded-xl bg-studio-surface/70 border border-studio-border space-y-3">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <div class="text-xs font-semibold text-zinc-200">Object Isolation Mask</div>
+                                <div class="text-[10px] text-zinc-500">Auto-separates flowers from backdrop</div>
+                            </div>
+                            <input id="ctrlIsolateBg" type="checkbox" checked class="w-4 h-4 accent-sky-400 rounded cursor-pointer">
+                        </div>
+
+                        <div class="space-y-1.5">
+                            <div class="flex justify-between text-xs">
+                                <span class="text-zinc-400">Isolation Threshold</span>
+                                <span id="valBgThreshold" class="font-mono text-zinc-400">34</span>
+                            </div>
+                            <input id="ctrlBgThreshold" type="range" min="5" max="90" step="1" value="34">
+                        </div>
+
+                        <div class="flex items-center justify-between pt-1">
+                            <span class="text-xs text-zinc-400">Backdrop Void Color</span>
+                            <div class="flex items-center gap-1.5">
+                                <button data-void="#ffffff" class="void-color-btn w-5 h-5 rounded-full bg-white ring-2 ring-sky-400 ring-offset-2 ring-offset-zinc-900"></button>
+                                <button data-void="#f4f4f0" class="void-color-btn w-5 h-5 rounded-full bg-[#f4f4f0] border border-zinc-600"></button>
+                                <button data-void="#09090b" class="void-color-btn w-5 h-5 rounded-full bg-[#09090b] border border-zinc-600"></button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Show Scan Grid Lines -->
+                    <div class="flex items-center justify-between py-1">
+                        <span class="text-xs text-zinc-300">Show Telemetry Gridlines</span>
+                        <input id="ctrlShowGrid" type="checkbox" class="w-4 h-4 accent-sky-400 rounded cursor-pointer">
+                    </div>
+                </div>
+
+                <!-- ==================== TAB 2: FRAGMENT / SMEAR ==================== -->
+                <div id="tab-smear" class="tab-panel hidden space-y-4">
+                    <div class="flex items-center justify-between">
+                        <h2 class="text-xs font-semibold uppercase tracking-wider text-zinc-300">Slit-Scan &amp; Pixel Stretch</h2>
+                        <span class="text-[10px] font-mono text-zinc-500">DSP-PASS</span>
+                    </div>
+
+                    <!-- Smear Probability -->
+                    <div class="space-y-1.5">
+                        <div class="flex justify-between text-xs">
+                            <span class="text-zinc-300">Fragmentation Ratio</span>
+                            <span id="valSmearRatio" class="font-mono text-zinc-400">52%</span>
+                        </div>
+                        <input id="ctrlSmearRatio" type="range" min="0" max="100" step="1" value="52">
+                    </div>
+
+                    <!-- Smear Direction -->
+                    <div class="space-y-1.5">
+                        <label class="text-xs text-zinc-400 block">Stretch Axis</label>
+                        <div class="grid grid-cols-3 gap-1.5">
+                            <button data-dir="horizontal" class="dir-btn px-2 py-1.5 rounded-lg text-xs font-medium border border-sky-500/60 bg-sky-500/10 text-sky-200 transition">Horizontal</button>
+                            <button data-dir="vertical" class="dir-btn px-2 py-1.5 rounded-lg text-xs font-medium border border-studio-border bg-studio-surface text-zinc-400 hover:text-zinc-200 transition">Vertical</button>
+                            <button data-dir="mixed" class="dir-btn px-2 py-1.5 rounded-lg text-xs font-medium border border-studio-border bg-studio-surface text-zinc-400 hover:text-zinc-200 transition">Mixed</button>
+                        </div>
+                    </div>
+
+                    <!-- Sampling Mode -->
+                    <div class="space-y-1.5">
+                        <label class="text-xs text-zinc-400 block">Row Sampling Method</label>
+                        <select id="ctrlSampleMode" class="w-full rounded-lg bg-studio-surface border border-studio-border px-2.5 py-2 text-xs text-zinc-200 outline-none focus:border-sky-500">
+                            <option value="center">Center Slit Column (Crisp Bands)</option>
+                            <option value="edge">Leading Edge Column</option>
+                            <option value="average">Row Color Average (Smooth Gradient)</option>
+                            <option value="sorted">Luminance Banding</option>
+                        </select>
+                    </div>
+
+                    <!-- Band Quantization / Contrast -->
+                    <div class="space-y-1.5">
+                        <div class="flex justify-between text-xs">
+                            <span class="text-zinc-300">Band Crispness / Contrast</span>
+                            <span id="valContrast" class="font-mono text-zinc-400">115%</span>
+                        </div>
+                        <input id="ctrlContrast" type="range" min="80" max="160" step="5" value="115">
+                    </div>
+
+                    <!-- Micro-Shift Glitch -->
+                    <div class="space-y-1.5">
+                        <div class="flex justify-between text-xs">
+                            <span class="text-zinc-300">Cell Displacement</span>
+                            <span id="valShift" class="font-mono text-zinc-400">0px</span>
+                        </div>
+                        <input id="ctrlShift" type="range" min="0" max="16" step="1" value="0">
+                    </div>
+                </div>
+
+                <!-- ==================== TAB 3: TYPOGRAPHY ==================== -->
+                <div id="tab-type" class="tab-panel hidden space-y-4">
+                    <div class="flex items-center justify-between">
+                        <h2 class="text-xs font-semibold uppercase tracking-wider text-zinc-300">Swiss Generative Type</h2>
+                        <input id="ctrlTypeEnabled" type="checkbox" checked class="w-4 h-4 accent-sky-400 rounded cursor-pointer">
+                    </div>
+
+                    <!-- Typography Density -->
+                    <div class="space-y-1.5">
+                        <div class="flex justify-between text-xs">
+                            <span class="text-zinc-300">Label Density</span>
+                            <span id="valTypeDensity" class="font-mono text-zinc-400">62%</span>
+                        </div>
+                        <input id="ctrlTypeDensity" type="range" min="0" max="100" step="2" value="62">
+                    </div>
+
+                    <!-- Font Scale -->
+                    <div class="space-y-1.5">
+                        <div class="flex justify-between text-xs">
+                            <span class="text-zinc-300">Type Scale</span>
+                            <span id="valTypeScale" class="font-mono text-zinc-400">1.00×</span>
+                        </div>
+                        <input id="ctrlTypeScale" type="range" min="0.6" max="1.8" step="0.05" value="1.0">
+                    </div>
+
+                    <!-- Type Color Mode -->
+                    <div class="space-y-1.5">
+                        <label class="text-xs text-zinc-400 block">Ink Mode</label>
+                        <select id="ctrlTypeColor" class="w-full rounded-lg bg-studio-surface border border-studio-border px-2.5 py-2 text-xs text-zinc-200 outline-none focus:border-sky-500">
+                            <option value="ink">Editorial Dark Ink (#18181b)</option>
+                            <option value="auto">Adaptive Auto-Contrast</option>
+                            <option value="light">Pure White (#ffffff)</option>
+                        </select>
+                    </div>
+
+                    <!-- Show Index Arrows -->
+                    <div class="flex items-center justify-between py-1">
+                        <span class="text-xs text-zinc-300">Index Coordinates (1→, 2→)</span>
+                        <input id="ctrlShowIndex" type="checkbox" checked class="w-4 h-4 accent-sky-400 rounded cursor-pointer">
+                    </div>
+
+                    <!-- Word Corpus Editor -->
+                    <div class="space-y-1.5">
+                        <label for="ctrlWordCorpus" class="text-xs text-zinc-400 block">Generative Text Corpus</label>
+                        <textarea id="ctrlWordCorpus" rows="5" class="w-full rounded-lg bg-studio-surface border border-studio-border p-2.5 text-xs font-mono text-zinc-200 outline-none focus:border-sky-500 resize-none leading-relaxed">DIGITAL FRAGMENTATION THROUGH BOUNDARIES PIXELS WHERE CHAOS MEETS ORDER ACROSS AXIS OF LIGHT TRANSFORMING ORDINARY INTO STRUCTURAL POETRY STATIC SHADOW ALGORITHMIC SUBDIVISION PERCEPTION EVERY GEOMETRY VISUAL</textarea>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Inspector Footer -->
+            <div class="p-3 border-t border-studio-border bg-studio-surface/40 flex items-center justify-between text-[11px] font-mono text-zinc-500 shrink-0">
+                <span>SEED: <strong id="seedDisplay" class="text-zinc-300">4091</strong></span>
+                <span id="renderTimeDisplay">0ms</span>
+            </div>
+        </aside>
+    </main>
+
+    <!-- Custom Toast Notification (No alert() used) -->
+    <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-lg bg-zinc-900 border border-zinc-700 text-zinc-100 text-xs font-medium shadow-xl opacity-0 pointer-events-none transition-all duration-200 translate-y-2">
+        Notification
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * FRGMNT STUDIO — CORE GENERATIVE ENGINE
+         * ----------------------------------------------------------------------------
+         * 1. Procedural Botanical Flower Generator (Zero-CORS instant default subject)
+         * 2. Object Saliency & Background Segmentation Scanner
+         * 3. Adaptive Quadtree / Asymmetric BSP Subdivision Engine
+         * 4. Horizontal/Vertical Slit-Scan Pixel Smear Renderer
+         * 5. Swiss Indexed Generative Typography Pass
+         * 6. Animated Computer-Vision Scan Sequence & Hi-Res PNG Export
+         * ============================================================================
+         */
+
+        // -------------------- APPLICATION STATE --------------------
+        const state = {
+            seed: 4091,
+            splitMode: 'bsp',        // 'bsp' | 'quad'
+            maxDepth: 6,
+            sensitivity: 68,         // 10 - 95 (higher = finer splits on details)
+            minCellSize: 34,
+            isolateBg: true,
+            bgThreshold: 34,
+            voidColor: '#ffffff',
+            showGrid: false,
+
+            smearRatio: 52,          // % of foreground cells turned into pixel smears
+            smearDir: 'horizontal',  // 'horizontal' | 'vertical' | 'mixed'
+            sampleMode: 'center',    // 'center' | 'edge' | 'average' | 'sorted'
+            contrast: 115,
+            shift: 0,
+
+            typeEnabled: true,
+            typeDensity: 62,
+            typeScale: 1.0,
+            typeColor: 'ink',        // 'ink' | 'auto' | 'light'
+            showIndex: true,
+            wordCorpus: 'DIGITAL FRAGMENTATION THROUGH BOUNDARIES PIXELS WHERE CHAOS MEETS ORDER ACROSS AXIS OF LIGHT TRANSFORMING ORDINARY INTO STRUCTURAL POETRY STATIC SHADOW ALGORITHMIC SUBDIVISION PERCEPTION EVERY GEOMETRY VISUAL',
+
+            showingOriginal: false,
+            isScanning: false,
+        };
+
+        // Internal offscreen buffers and scan results
+        const sourceCanvas = document.createElement('canvas');
+        const sourceCtx = sourceCanvas.getContext('2d', { willReadFrequently: true });
+        let sourceImageData = null;
+        let bgSampleColor = { r: 220, g: 160, b: 105 };
+        let scannedCells = [];
+
+        // DOM Elements
+        const mainCanvas = document.getElementById('mainCanvas');
+        const mainCtx = mainCanvas.getContext('2d');
+        const scanOverlayCanvas = document.getElementById('scanOverlayCanvas');
+        const scanOverlayCtx = scanOverlayCanvas.getContext('2d');
+
+        // -------------------- DETERMINISTIC PRNG (Mulberry32) --------------------
+        function createRNG(seed) {
+            let s = seed >>> 0;
+            return function() {
+                s += 0x6D2B79F5;
+                let t = Math.imul(s ^ (s >>> 15), 1 | s);
+                t ^= t + Math.imul(t ^ (t >>> 7), 61 | t);
+                return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+            };
+        }
+
+        // -------------------- TOAST NOTIFICATION --------------------
+        let toastTimer = null;
+        function showToast(msg) {
+            const el = document.getElementById('toast');
+            el.textContent = msg;
+            el.classList.remove('opacity-0', 'translate-y-2');
+            el.classList.add('opacity-100', 'translate-y-0');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                el.classList.add('opacity-0', 'translate-y-2');
+                el.classList.remove('opacity-100', 'translate-y-0');
+            }, 2400);
+        }
+
+        // -------------------- PROCEDURAL BOTANICAL FLOWER GENERATOR --------------------
+        /**
+         * Generates a lush, high-resolution botanical flower composition on the sourceCanvas
+         * (peach gerbera, crimson carnations, coral tulips, baby's breath on warm studio backdrop)
+         * so the tool works immediately out-of-the-box without external image CORS restrictions.
+         */
+        function generateBotanicalDemo() {
+            const W = 900;
+            const H = 1200;
+            sourceCanvas.width = W;
+            sourceCanvas.height = H;
+
+            // Warm apricot-peach studio backdrop + soft table plane
+            const bgGrad = sourceCtx.createLinearGradient(0, 0, W * 0.6, H);
+            bgGrad.addColorStop(0, '#e39d5b');
+            bgGrad.addColorStop(0.52, '#e8b482');
+            bgGrad.addColorStop(0.58, '#e2d7d1');
+            bgGrad.addColorStop(1, '#cfc4be');
+            sourceCtx.fillStyle = bgGrad;
+            sourceCtx.fillRect(0, 0, W, H);
+
+            // Soft bokeh baby's breath clusters in upper-right background
+            const rng = createRNG(2026);
+            for (let i = 0; i < 160; i++) {
+                const bx = W * 0.35 + rng() * W * 0.65;
+                const by = rng() * H * 0.58;
+                const r = 4 + rng() * 14;
+                const g = sourceCtx.createRadialGradient(bx, by, 1, bx, by, r);
+                g.addColorStop(0, 'rgba(255, 252, 248, 0.92)');
+                g.addColorStop(0.6, 'rgba(255, 245, 235, 0.45)');
+                g.addColorStop(1, 'rgba(255, 245, 235, 0)');
+                sourceCtx.fillStyle = g;
+                sourceCtx.beginPath();
+                sourceCtx.arc(bx, by, r, 0, Math.PI * 2);
+                sourceCtx.fill();
+            }
+
+            // Draw stems & botanical leaves
+            function drawStem(x1, y1, cx, cy, x2, y2, width, color) {
+                sourceCtx.strokeStyle = color;
+                sourceCtx.lineWidth = width;
+                sourceCtx.lineCap = 'round';
+                sourceCtx.beginPath();
+                sourceCtx.moveTo(x1, y1);
+                sourceCtx.quadraticCurveTo(cx, cy, x2, y2);
+                sourceCtx.stroke();
+            }
+
+            drawStem(530, 1180, 560, 780, 620, 490, 11, '#4c6b2d');
+            drawStem(520, 1150, 450, 680, 270, 320, 9, '#2e4f21');
+            drawStem(490, 980, 420, 740, 250, 570, 8, '#385c27');
+            drawStem(460, 950, 560, 820, 680, 820, 7, '#2d4d20');
+            drawStem(220, 1180, 260, 980, 240, 770, 14, '#6d8f28');
+
+            // Leaves
+            function drawLeaf(x, y, rx, ry, angle, color) {
+                sourceCtx.save();
+                sourceCtx.translate(x, y);
+                sourceCtx.rotate(angle);
+                const lg = sourceCtx.createLinearGradient(-rx, 0, rx, 0);
+                lg.addColorStop(0, color);
+                lg.addColorStop(1, '#8fb339');
+                sourceCtx.fillStyle = lg;
+                sourceCtx.beginPath();
+                sourceCtx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+                sourceCtx.fill();
+                sourceCtx.restore();
+            }
+            drawLeaf(125, 860, 32, 115, -0.35, '#5b8220');
+            drawLeaf(365, 910, 28, 90, 0.35, '#688f24');
+            drawLeaf(440, 700, 14, 52, -0.7, '#2b4a1e');
+
+            // Helper: Gerbera Daisy (large peach-coral focal flower)
+            function drawGerbera(cx, cy, radius) {
+                const layers = [
+                    { count: 34, len: radius, w: 15, c1: '#ffb9a1', c2: '#ff8a6b' },
+                    { count: 30, len: radius * 0.85, w: 13, c1: '#ffa385', c2: '#f26a4b' },
+                    { count: 24, len: radius * 0.62, w: 10, c1: '#ff7b57', c2: '#d9482b' },
+                ];
+                layers.forEach((layer, li) => {
+                    for (let i = 0; i < layer.count; i++) {
+                        const a = (i / layer.count) * Math.PI * 2 + li * 0.14;
+                        sourceCtx.save();
+                        sourceCtx.translate(cx, cy);
+                        sourceCtx.rotate(a);
+                        const pg = sourceCtx.createLinearGradient(0, 0, layer.len, 0);
+                        pg.addColorStop(0, layer.c2);
+                        pg.addColorStop(1, layer.c1);
+                        sourceCtx.fillStyle = pg;
+                        sourceCtx.beginPath();
+                        sourceCtx.moveTo(0, -layer.w * 0.3);
+                        sourceCtx.quadraticCurveTo(layer.len * 0.6, -layer.w, layer.len, 0);
+                        sourceCtx.quadraticCurveTo(layer.len * 0.6, layer.w, 0, layer.w * 0.3);
+                        sourceCtx.closePath();
+                        sourceCtx.fill();
+                        sourceCtx.restore();
+                    }
+                });
+                // Dark botanical core
+                const coreGrad = sourceCtx.createRadialGradient(cx, cy, 4, cx, cy, radius * 0.24);
+                coreGrad.addColorStop(0, '#2e0b05');
+                coreGrad.addColorStop(0.65, '#8a230e');
+                coreGrad.addColorStop(1, '#e85d35');
+                sourceCtx.fillStyle = coreGrad;
+                sourceCtx.beginPath();
+                sourceCtx.arc(cx, cy, radius * 0.24, 0, Math.PI * 2);
+                sourceCtx.fill();
+            }
+
+            // Helper: Carnation cluster (crimson / pink-striped)
+            function drawCarnation(cx, cy, r, primary, highlight) {
+                for (let i = 0; i < 38; i++) {
+                    const a = rng() * Math.PI * 2;
+                    const d = rng() * r * 0.55;
+                    const pr = r * (0.25 + rng() * 0.32);
+                    sourceCtx.fillStyle = i % 3 === 0 ? highlight : primary;
+                    sourceCtx.beginPath();
+                    sourceCtx.arc(cx + Math.cos(a) * d, cy + Math.sin(a) * d, pr, 0, Math.PI * 2);
+                    sourceCtx.fill();
+                }
+            }
+
+            // Helper: Coral Tulip
+            function drawTulip(cx, cy, r, rot) {
+                sourceCtx.save();
+                sourceCtx.translate(cx, cy);
+                sourceCtx.rotate(rot);
+                for (let i = 0; i < 6; i++) {
+                    sourceCtx.save();
+                    sourceCtx.rotate((i / 6) * Math.PI * 2);
+                    const tg = sourceCtx.createLinearGradient(0, 0, r, 0);
+                    tg.addColorStop(0, '#ff8e3c');
+                    tg.addColorStop(0.55, '#ff7b73');
+                    tg.addColorStop(1, '#ffb7b2');
+                    sourceCtx.fillStyle = tg;
+                    sourceCtx.beginPath();
+                    sourceCtx.moveTo(0, 0);
+                    sourceCtx.quadraticCurveTo(r * 0.5, -r * 0.5, r, 0);
+                    sourceCtx.quadraticCurveTo(r * 0.5, r * 0.5, 0, 0);
+                    sourceCtx.fill();
+                    sourceCtx.restore();
+                }
+                sourceCtx.restore();
+            }
+
+            // Compose bouquet matching Image 2's aesthetic & color balance
+            drawGerbera(615, 495, 165);
+            drawCarnation(415, 390, 62, '#d62839', '#ffccd5');
+            drawCarnation(250, 415, 58, '#c9182b', '#ffd6e0');
+            drawCarnation(250, 565, 56, '#d92638', '#ffe3e8');
+            drawCarnation(110, 345, 38, '#cc0000', '#ff4d4d');
+            drawCarnation(445, 825, 68, '#b80000', '#e61919');
+            drawCarnation(675, 830, 52, '#c40000', '#ff2a2a');
+            drawTulip(245, 750, 128, -0.2);
+            drawTulip(235, 1020, 148, 0.35);
+            drawTulip(570, 950, 110, 0.9);
+
+            prepareSourceMetrics();
+        }
+
+        // -------------------- IMAGE LOADING & METRICS --------------------
+        function loadUploadedImage(file) {
+            if (!file || !file.type.startsWith('image/')) {
+                showToast('Please select a valid image file.');
+                return;
+            }
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const img = new Image();
+                img.onload = () => {
+                    // Normalize working resolution (max 1200px edge for crisp realtime 60fps response)
+                    const maxDim = 1200;
+                    let w = img.naturalWidth;
+                    let h = img.naturalHeight;
+                    if (w > maxDim || h > maxDim) {
+                        const scale = maxDim / Math.max(w, h);
+                        w = Math.round(w * scale);
+                        h = Math.round(h * scale);
+                    }
+                    sourceCanvas.width = w;
+                    sourceCanvas.height = h;
+                    sourceCtx.drawImage(img, 0, 0, w, h);
+                    prepareSourceMetrics();
+                    runAnimatedScan();
+                    showToast(`Loaded ${file.name} (${w}×${h})`);
+                };
+                img.onerror = () => showToast('Failed to decode image.');
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        /**
+         * Extracts raw pixel buffer and samples perimeter pixels to estimate background color
+         * for automatic object isolation.
+         */
+        function prepareSourceMetrics() {
+            const w = sourceCanvas.width;
+            const h = sourceCanvas.height;
+            mainCanvas.width = w;
+            mainCanvas.height = h;
+            scanOverlayCanvas.width = w;
+            scanOverlayCanvas.height = h;
+
+            sourceImageData = sourceCtx.getImageData(0, 0, w, h);
+            const data = sourceImageData.data;
+
+            // Sample border perimeter to detect dominant backdrop tone
+            let rSum = 0, gSum = 0, bSum = 0, count = 0;
+            const step = Math.max(4, Math.floor(Math.min(w, h) / 40));
+            for (let x = 0; x < w; x += step) {
+                const topIdx = x * 4;
+                const botIdx = ((h - 1) * w + x) * 4;
+                rSum += data[topIdx] + data[botIdx];
+                gSum += data[topIdx + 1] + data[botIdx + 1];
+                bSum += data[topIdx + 2] + data[botIdx + 2];
+                count += 2;
+            }
+            for (let y = 0; y < h; y += step) {
+                const leftIdx = (y * w) * 4;
+                const rightIdx = (y * w + (w - 1)) * 4;
+                rSum += data[leftIdx] + data[rightIdx];
+                gSum += data[leftIdx + 1] + data[rightIdx + 1];
+                bSum += data[leftIdx + 2] + data[rightIdx + 2];
+                count += 2;
+            }
+            bgSampleColor = {
+                r: rSum / count,
+                g: gSum / count,
+                b: bSum / count
+            };
+
+            document.getElementById('statRes').textContent = `${w}×${h}`;
+        }
+
+        // -------------------- REGION ANALYZER (COLOR VARIANCE & OBJECT SALIENCY) --------------------
+        function analyzeRegion(x, y, w, h) {
+            const data = sourceImageData.data;
+            const imgW = sourceCanvas.width;
+            const x0 = Math.max(0, Math.floor(x));
+            const y0 = Math.max(0, Math.floor(y));
+            const x1 = Math.min(imgW, Math.floor(x + w));
+            const y1 = Math.min(sourceCanvas.height, Math.floor(y + h));
+
+            // Stride sampling for fast real-time region inspection
+            const stride = Math.max(2, Math.floor(Math.min(w, h) / 10));
+            let rSum = 0, gSum = 0, bSum = 0;
+            let lumSum = 0, lumSqSum = 0;
+            let bgDistSum = 0;
+            let satSum = 0;
+            let count = 0;
+
+            for (let py = y0; py < y1; py += stride) {
+                const rowOffset = py * imgW;
+                for (let px = x0; px < x1; px += stride) {
+                    const idx = (rowOffset + px) * 4;
+                    const r = data[idx];
+                    const g = data[idx + 1];
+                    const b = data[idx + 2];
+
+                    rSum += r;
+                    gSum += g;
+                    bSum += b;
+
+                    const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+                    lumSum += lum;
+                    lumSqSum += lum * lum;
+
+                    // Distance from sampled background tone
+                    const dr = r - bgSampleColor.r;
+                    const dg = g - bgSampleColor.g;
+                    const db = b - bgSampleColor.b;
+                    bgDistSum += Math.sqrt(dr * dr + dg * dg + db * db);
+
+                    // Color saturation boost (helps flowers pop from neutral backdrops)
+                    const maxC = Math.max(r, g, b);
+                    const minC = Math.min(r, g, b);
+                    satSum += (maxC - minC);
+
+                    count++;
+                }
+            }
+
+            if (count === 0) {
+                return { variance: 0, saliency: 0, meanLum: 128, avgR: 128, avgG: 128, avgB: 128 };
+            }
+
+            const meanLum = lumSum / count;
+            const variance = Math.sqrt(Math.max(0, (lumSqSum / count) - (meanLum * meanLum)));
+            const meanBgDist = bgDistSum / count;
+            const meanSat = satSum / count;
+
+            // Combined object saliency score (0 - 255+)
+            const saliency = meanBgDist * 0.78 + meanSat * 0.35 + variance * 0.45;
+
+            return {
+                variance,
+                saliency,
+                meanLum,
+                avgR: rSum / count,
+                avgG: gSum / count,
+                avgB: bSum / count
+            };
+        }
+
+        // -------------------- ADAPTIVE QUADTREE / BSP SUBDIVISION --------------------
+        function buildSubdivision() {
+            const rng = createRNG(state.seed);
+            const cells = [];
+            const W = sourceCanvas.width;
+            const H = sourceCanvas.height;
+
+            // Convert sensitivity (10..95) to luminance variance threshold (52..6)
+            const varThreshold = 58 - (state.sensitivity * 0.55);
+            const bgCut = state.bgThreshold * 1.45;
+
+            function subdivide(x, y, w, h, depth) {
+                const stats = analyzeRegion(x, y, w, h);
+                const isBackground = state.isolateBg && stats.saliency < bgCut && stats.variance < 16;
+
+                const canSplitSize = Math.min(w, h) >= state.minCellSize * 1.65;
+                const shouldSplit =
+                    depth < state.maxDepth &&
+                    canSplitSize &&
+                    (
+                        depth < 2 ||
+                        (!isBackground && (stats.variance > varThreshold || (depth < 4 && rng() < 0.42)))
+                    );
+
+                if (!shouldSplit) {
+                    cells.push({
+                        x: Math.floor(x),
+                        y: Math.floor(y),
+                        w: Math.ceil(w),
+                        h: Math.ceil(h),
+                        depth,
+                        isBackground,
+                        stats,
+                        rand: rng(),
+                        rand2: rng(),
+                        rand3: rng()
+                    });
+                    return;
+                }
+
+                if (state.splitMode === 'quad') {
+                    // Classic 4-way Quadtree split
+                    const hw = w / 2;
+                    const hh = h / 2;
+                    subdivide(x, y, hw, hh, depth + 1);
+                    subdivide(x + hw, y, w - hw, hh, depth + 1);
+                    subdivide(x, y + hh, hw, h - hh, depth + 1);
+                    subdivide(x + hw, y + hh, w - hw, h - hh, depth + 1);
+                } else {
+                    // Asymmetric BSP split (produces tall editorial columns + Swiss boxes like Image 1)
+                    const aspect = w / h;
+                    let splitVert;
+                    if (aspect > 1.35) splitVert = true;
+                    else if (aspect < 0.65) splitVert = false;
+                    else splitVert = rng() < 0.54;
+
+                    // Golden/editorial split ratio between 0.32 and 0.68
+                    const ratio = 0.34 + rng() * 0.32;
+
+                    if (splitVert) {
+                        const w1 = Math.floor(w * ratio);
+                        const w2 = w - w1;
+                        subdivide(x, y, w1, h, depth + 1);
+                        subdivide(x + w1, y, w2, h, depth + 1);
+                    } else {
+                        const h1 = Math.floor(h * ratio);
+                        const h2 = h - h1;
+                        subdivide(x, y, w, h1, depth + 1);
+                        subdivide(x, y + h1, w, h2, depth + 1);
+                    }
+                }
+            }
+
+            subdivide(0, 0, W, H, 0);
+            scannedCells = cells;
+            document.getElementById('statCells').textContent = cells.length;
+        }
+
+        // -------------------- PIXEL SMEAR & COMPOSITING RENDERER --------------------
+        function renderComposition() {
+            if (!sourceImageData) return;
+            const t0 = performance.now();
+
+            const W = mainCanvas.width;
+            const H = mainCanvas.height;
+
+            // If user holds "Original" compare button, show raw photo directly
+            if (state.showingOriginal) {
+                mainCtx.drawImage(sourceCanvas, 0, 0);
+                return;
+            }
+
+            // Fill canvas background
+            mainCtx.fillStyle = state.voidColor;
+            mainCtx.fillRect(0, 0, W, H);
+
+            const srcData = sourceImageData.data;
+            const contrastFactor = state.contrast / 100;
+            const smearProb = state.smearRatio / 100;
+
+            // 1. Render all cells (Original, Slit-Scan Smear, or Editorial Void)
+            for (let i = 0; i < scannedCells.length; i++) {
+                const c = scannedCells[i];
+
+                // Keep isolated background cells clean void (matching Image 1's gallery cutout)
+                if (c.isBackground) {
+                    if (state.showGrid) {
+                        mainCtx.strokeStyle = 'rgba(161, 161, 170, 0.22)';
+                        mainCtx.lineWidth = 1;
+                        mainCtx.strokeRect(c.x + 0.5, c.y + 0.5, c.w - 1, c.h - 1);
+                    }
+                    continue;
+                }
+
+                // Optional subtle displacement
+                const dx = state.shift > 0 ? Math.round((c.rand2 - 0.5) * 2 * state.shift) : 0;
+                const dy = state.shift > 0 ? Math.round((c.rand3 - 0.5) * 2 * state.shift) : 0;
+
+                const doSmear = c.rand < smearProb;
+
+                if (!doSmear) {
+                    // Draw crisp original photo region
+                    mainCtx.drawImage(sourceCanvas, c.x, c.y, c.w, c.h, c.x + dx, c.y + dy, c.w, c.h);
+                } else {
+                    // Determine stretch orientation
+                    let dir = state.smearDir;
+                    if (dir === 'mixed') {
+                        dir = c.rand2 < 0.72 ? 'horizontal' : 'vertical';
+                    }
+                    renderSlitSmearCell(c, dx, dy, dir, srcData, W, H, contrastFactor);
+                }
+
+                // Optional Telemetry Gridlines
+                if (state.showGrid) {
+                    mainCtx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
+                    mainCtx.lineWidth = 1;
+                    mainCtx.strokeRect(c.x + dx + 0.5, c.y + dy + 0.5, c.w - 1, c.h - 1);
+                }
+            }
+
+            // 2. Render Swiss Generative Typography Pass
+            if (state.typeEnabled) {
+                renderTypographyLayer();
+            }
+
+            const elapsed = Math.round(performance.now() - t0);
+            document.getElementById('renderTimeDisplay').textContent = `${elapsed}ms`;
+        }
+
+        /**
+         * Renders horizontal or vertical slit-scan pixel bands inside a single cell.
+         */
+        function renderSlitSmearCell(cell, dx, dy, dir, srcData, imgW, imgH, contrastFactor) {
+            const { x, y, w, h } = cell;
+            if (w <= 0 || h <= 0) return;
+
+            const clampColor = (v) => {
+                const adjusted = ((v - 128) * contrastFactor) + 128;
+                return adjusted < 0 ? 0 : adjusted > 255 ? 255 : adjusted | 0;
+            };
+
+            if (dir === 'horizontal') {
+                const sampleX = state.sampleMode === 'edge'
+                    ? Math.min(imgW - 1, x + 2)
+                    : Math.min(imgW - 1, Math.floor(x + w * (0.25 + cell.rand3 * 0.5)));
+
+                // Collect row colors (optionally sorted for luminance banding)
+                const rows = [];
+                for (let ry = 0; ry < h; ry++) {
+                    const py = Math.min(imgH - 1, y + ry);
+                    let r, g, b;
+
+                    if (state.sampleMode === 'average') {
+                        let rs = 0, gs = 0, bs = 0, cnt = 0;
+                        const step = Math.max(1, Math.floor(w / 12));
+                        for (let rx = 0; rx < w; rx += step) {
+                            const px = Math.min(imgW - 1, x + rx);
+                            const idx = (py * imgW + px) * 4;
+                            rs += srcData[idx];
+                            gs += srcData[idx + 1];
+                            bs += srcData[idx + 2];
+                            cnt++;
+                        }
+                        r = rs / cnt;
+                        g = gs / cnt;
+                        b = bs / cnt;
+                    } else {
+                        const idx = (py * imgW + sampleX) * 4;
+                        r = srcData[idx];
+                        g = srcData[idx + 1];
+                        b = srcData[idx + 2];
+                    }
+                    rows.push({
+                        r: clampColor(r),
+                        g: clampColor(g),
+                        b: clampColor(b),
+                        lum: 0.299 * r + 0.587 * g + 0.114 * b
+                    });
+                }
+
+                if (state.sampleMode === 'sorted') {
+                    rows.sort((a, b) => a.lum - b.lum);
+                }
+
+                for (let ry = 0; ry < h; ry++) {
+                    const col = rows[ry];
+                    mainCtx.fillStyle = `rgb(${col.r},${col.g},${col.b})`;
+                    mainCtx.fillRect(x + dx, y + dy + ry, w, 1.15);
+                }
+            } else {
+                // Vertical slit-scan bands
+                const sampleY = state.sampleMode === 'edge'
+                    ? Math.min(imgH - 1, y + 2)
+                    : Math.min(imgH - 1, Math.floor(y + h * (0.25 + cell.rand3 * 0.5)));
+
+                for (let rx = 0; rx < w; rx++) {
+                    const px = Math.min(imgW - 1, x + rx);
+                    const idx = (sampleY * imgW + px) * 4;
+                    const r = clampColor(srcData[idx]);
+                    const g = clampColor(srcData[idx + 1]);
+                    const b = clampColor(srcData[idx + 2]);
+                    mainCtx.fillStyle = `rgb(${r},${g},${b})`;
+                    mainCtx.fillRect(x + dx + rx, y + dy, 1.15, h);
+                }
+            }
+        }
+
+        /**
+         * Overlays clean Swiss-style uppercase words and directional index markers (e.g. "25→")
+         * clipped cleanly inside cells, inspired directly by Image 1.
+         */
+        function renderTypographyLayer() {
+            const words = state.wordCorpus
+                .trim()
+                .split(/\s+/)
+                .filter(Boolean);
+            if (words.length === 0) return;
+
+            const densityProb = state.typeDensity / 100;
+            let labelIndex = 1;
+
+            // Sort cells top-to-bottom, left-to-right so index numbers flow naturally like a poster
+            const ordered = [...scannedCells].sort((a, b) => {
+                const rowDiff = Math.floor(a.y / 80) - Math.floor(b.y / 80);
+                return rowDiff !== 0 ? rowDiff : a.x - b.x;
+            });
+
+            for (let i = 0; i < ordered.length; i++) {
+                const c = ordered[i];
+                if (c.w < 30 || c.h < 28) continue;
+
+                // Place labels mostly on foreground cells, plus occasional top-edge editorial captions
+                const isNearSubject = !c.isBackground || (c.rand2 < 0.22 && c.y < mainCanvas.height * 0.55);
+                if (!isNearSubject) continue;
+                if (c.rand3 > densityProb) continue;
+
+                const word = words[(labelIndex - 1) % words.length].toUpperCase();
+                const baseFontSize = Math.max(9, Math.min(20, Math.floor(Math.min(c.w, c.h) * 0.165)));
+                const fontSize = Math.round(baseFontSize * state.typeScale);
+                const padX = Math.max(4, Math.floor(c.w * 0.06));
+                const padY = Math.max(4, Math.floor(c.h * 0.05));
+
+                // Determine ink color
+                let ink = '#18181b';
+                if (state.typeColor === 'light') {
+                    ink = '#ffffff';
+                } else if (state.typeColor === 'auto') {
+                    const bgLum = c.isBackground
+                        ? (state.voidColor === '#09090b' ? 12 : 245)
+                        : c.stats.meanLum;
+                    ink = bgLum < 120 ? '#fafafa' : '#18181b';
+                } else if (c.isBackground && state.voidColor === '#09090b') {
+                    ink = '#fafafa';
+                }
+
+                mainCtx.save();
+                // Clip strictly to cell boundaries for authentic brutalist typographic cropping
+                mainCtx.beginPath();
+                mainCtx.rect(c.x, c.y, c.w, c.h);
+                mainCtx.clip();
+
+                mainCtx.fillStyle = ink;
+                mainCtx.font = `700 ${fontSize}px Inter, system-ui, sans-serif`;
+                mainCtx.textBaseline = 'top';
+                mainCtx.fillText(word, c.x + padX, c.y + padY);
+
+                if (state.showIndex) {
+                    const idxSize = Math.max(7, Math.round(fontSize * 0.62));
+                    mainCtx.font = `600 ${idxSize}px "JetBrains Mono", monospace`;
+                    const arrow = labelIndex % 3 !== 0 ? '→' : '';
+                    mainCtx.fillText(`${labelIndex}${arrow}`, c.x + padX, c.y + padY + fontSize + 2);
+                }
+
+                mainCtx.restore();
+                labelIndex++;
+            }
+        }
+
+        // -------------------- ANIMATED OBJECT SCAN SEQUENCE --------------------
+        /**
+         * Plays a smooth computer-vision scanning animation across the image:
+         * Sweeps a laser beam vertically while highlighting detected object cells before
+         * revealing the fragmented render.
+         */
+        let scanAnimFrame = null;
+        function runAnimatedScan() {
+            if (!sourceImageData) return;
+            cancelAnimationFrame(scanAnimFrame);
+
+            state.isScanning = true;
+            buildSubdivision();
+
+            const W = scanOverlayCanvas.width;
+            const H = scanOverlayCanvas.height;
+            const statusDot = document.getElementById('statusDot');
+            const statusText = document.getElementById('statusText');
+
+            statusDot.className = 'w-2 h-2 rounded-full bg-sky-400 animate-pulse';
+            statusText.textContent = 'SCANNING OBJECT...';
+
+            // Show original photo underneath during scan sweep
+            mainCtx.drawImage(sourceCanvas, 0, 0);
+
+            const duration = 950; // ms
+            const startTime = performance.now();
+
+            function step(now) {
+                const progress = Math.min(1, (now - startTime) / duration);
+                const scanY = progress * H;
+
+                scanOverlayCtx.clearRect(0, 0, W, H);
+
+                // Draw locked-on bounding boxes above the scan line
+                for (let i = 0; i < scannedCells.length; i++) {
+                    const c = scannedCells[i];
+                    if (c.isBackground) continue;
+                    if (c.y < scanY) {
+                        const distFromBeam = scanY - c.y;
+                        const alpha = Math.max(0.18, 0.85 - distFromBeam / (H * 0.45));
+                        scanOverlayCtx.strokeStyle = `rgba(56, 189, 248, ${alpha})`;
+                        scanOverlayCtx.lineWidth = 1.25;
+                        scanOverlayCtx.strokeRect(c.x + 0.5, c.y + 0.5, c.w - 1, c.h - 1);
+
+                        // Tiny corner crosshairs on newly scanned cells
+                        if (distFromBeam < 90 && c.w > 40) {
+                            scanOverlayCtx.fillStyle = 'rgba(56, 189, 248, 0.85)';
+                            scanOverlayCtx.fillRect(c.x, c.y, 4, 4);
+                        }
+                    }
+                }
+
+                // Draw glowing horizontal laser scanner line
+                const beamGrad = scanOverlayCtx.createLinearGradient(0, scanY - 40, 0, scanY + 6);
+                beamGrad.addColorStop(0, 'rgba(56, 189, 248, 0)');
+                beamGrad.addColorStop(0.85, 'rgba(56, 189, 248, 0.25)');
+                beamGrad.addColorStop(1, 'rgba(125, 211, 252, 0.95)');
+                scanOverlayCtx.fillStyle = beamGrad;
+                scanOverlayCtx.fillRect(0, scanY - 40, W, 46);
+
+                if (progress < 1) {
+                    scanAnimFrame = requestAnimationFrame(step);
+                } else {
+                    scanOverlayCtx.clearRect(0, 0, W, H);
+                    state.isScanning = false;
+                    renderComposition();
+                    statusDot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+                    statusText.textContent = 'LOCKED';
+                }
+            }
+
+            scanAnimFrame = requestAnimationFrame(step);
+        }
+
+        // Fast rebuild + render helper for sliders
+        let rafPending = false;
+        function scheduleUpdate(rebuildGrid = true) {
+            if (rafPending) return;
+            rafPending = true;
+            requestAnimationFrame(() => {
+                rafPending = false;
+                if (rebuildGrid) buildSubdivision();
+                renderComposition();
+            });
+        }
+
+        // -------------------- PRESET DEFINITIONS --------------------
+        const presets = {
+            editorial: {
+                splitMode: 'bsp', maxDepth: 6, sensitivity: 68, minCellSize: 34,
+                isolateBg: true, bgThreshold: 34, voidColor: '#ffffff', showGrid: false,
+                smearRatio: 52, smearDir: 'horizontal', sampleMode: 'center', contrast: 115, shift: 0,
+                typeEnabled: true, typeDensity: 62, typeScale: 1.0, typeColor: 'ink', showIndex: true
+            },
+            botanical: {
+                splitMode: 'bsp', maxDepth: 7, sensitivity: 78, minCellSize: 24,
+                isolateBg: false, bgThreshold: 20, voidColor: '#ffffff', showGrid: false,
+                smearRatio: 64, smearDir: 'horizontal', sampleMode: 'center', contrast: 120, shift: 0,
+                typeEnabled: true, typeDensity: 54, typeScale: 0.95, typeColor: 'auto', showIndex: true
+            },
+            minimal: {
+                splitMode: 'quad', maxDepth: 5, sensitivity: 48, minCellSize: 56,
+                isolateBg: true, bgThreshold: 38, voidColor: '#f4f4f0', showGrid: false,
+                smearRatio: 40, smearDir: 'horizontal', sampleMode: 'average', contrast: 105, shift: 0,
+                typeEnabled: true, typeDensity: 45, typeScale: 1.25, typeColor: 'ink', showIndex: true
+            },
+            datascan: {
+                splitMode: 'quad', maxDepth: 7, sensitivity: 84, minCellSize: 22,
+                isolateBg: true, bgThreshold: 30, voidColor: '#09090b', showGrid: true,
+                smearRatio: 48, smearDir: 'mixed', sampleMode: 'edge', contrast: 125, shift: 2,
+                typeEnabled: true, typeDensity: 70, typeScale: 0.85, typeColor: 'light', showIndex: true
+            }
+        };
+
+        function applyPreset(name) {
+            const p = presets[name];
+            if (!p) return;
+            Object.assign(state, p);
+            syncControlsFromState();
+
+            document.querySelectorAll('.preset-btn').forEach(btn => {
+                const active = btn.dataset.preset === name;
+                btn.classList.toggle('border-sky-500/50', active);
+                btn.classList.toggle('border-studio-border', !active);
+            });
+
+            scheduleUpdate(true);
+            showToast(`Applied "${name.toUpperCase()}" preset`);
+        }
+
+        // -------------------- UI BINDINGS & SYNCHRONIZATION --------------------
+        function syncControlsFromState() {
+            document.getElementById('ctrlMaxDepth').value = state.maxDepth;
+            document.getElementById('valMaxDepth').textContent = state.maxDepth;
+
+            document.getElementById('ctrlSensitivity').value = state.sensitivity;
+            document.getElementById('valSensitivity').textContent = `${state.sensitivity}%`;
+
+            document.getElementById('ctrlMinCell').value = state.minCellSize;
+            document.getElementById('valMinCell').textContent = `${state.minCellSize}px`;
+
+            document.getElementById('ctrlIsolateBg').checked = state.isolateBg;
+            document.getElementById('ctrlBgThreshold').value = state.bgThreshold;
+            document.getElementById('valBgThreshold').textContent = state.bgThreshold;
+            document.getElementById('ctrlShowGrid').checked = state.showGrid;
+
+            document.getElementById('ctrlSmearRatio').value = state.smearRatio;
+            document.getElementById('valSmearRatio').textContent = `${state.smearRatio}%`;
+
+            document.getElementById('ctrlSampleMode').value = state.sampleMode;
+            document.getElementById('ctrlContrast').value = state.contrast;
+            document.getElementById('valContrast').textContent = `${state.contrast}%`;
+
+            document.getElementById('ctrlShift').value = state.shift;
+            document.getElementById('valShift').textContent = `${state.shift}px`;
+
+            document.getElementById('ctrlTypeEnabled').checked = state.typeEnabled;
+            document.getElementById('ctrlTypeDensity').value = state.typeDensity;
+            document.getElementById('valTypeDensity').textContent = `${state.typeDensity}%`;
+
+            document.getElementById('ctrlTypeScale').value = state.typeScale;
+            document.getElementById('valTypeScale').textContent = `${Number(state.typeScale).toFixed(2)}×`;
+
+            document.getElementById('ctrlTypeColor').value = state.typeColor;
+            document.getElementById('ctrlShowIndex').checked = state.showIndex;
+            document.getElementById('seedDisplay').textContent = state.seed;
+
+            // Split mode buttons
+            document.querySelectorAll('.split-mode-btn').forEach(btn => {
+                const active = btn.dataset.split === state.splitMode;
+                btn.className = active
+                    ? 'split-mode-btn px-2.5 py-1.5 rounded-lg text-xs font-medium border border-sky-500/60 bg-sky-500/10 text-sky-200 transition'
+                    : 'split-mode-btn px-2.5 py-1.5 rounded-lg text-xs font-medium border border-studio-border bg-studio-surface text-zinc-400 hover:text-zinc-200 transition';
+            });
+
+            // Direction buttons
+            document.querySelectorAll('.dir-btn').forEach(btn => {
+                const active = btn.dataset.dir === state.smearDir;
+                btn.className = active
+                    ? 'dir-btn px-2 py-1.5 rounded-lg text-xs font-medium border border-sky-500/60 bg-sky-500/10 text-sky-200 transition'
+                    : 'dir-btn px-2 py-1.5 rounded-lg text-xs font-medium border border-studio-border bg-studio-surface text-zinc-400 hover:text-zinc-200 transition';
+            });
+
+            // Void color swatches
+            document.querySelectorAll('.void-color-btn').forEach(btn => {
+                const active = btn.dataset.void === state.voidColor;
+                btn.classList.toggle('ring-2', active);
+                btn.classList.toggle('ring-sky-400', active);
+                btn.classList.toggle('ring-offset-2', active);
+                btn.classList.toggle('ring-offset-zinc-900', active);
+            });
+        }
+
+        function initEventListeners() {
+            // Inspector Tabs
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const target = btn.dataset.tab;
+                    document.querySelectorAll('.tab-btn').forEach(b => {
+                        b.classList.remove('bg-zinc-800', 'text-zinc-100', 'shadow-sm');
+                        b.classList.add('text-zinc-400');
+                    });
+                    btn.classList.add('bg-zinc-800', 'text-zinc-100', 'shadow-sm');
+                    btn.classList.remove('text-zinc-400');
+
+                    document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+                    document.getElementById(`tab-${target}`).classList.remove('hidden');
+                });
+            });
+
+            // File Upload
+            document.getElementById('imageUploadInput').addEventListener('change', (e) => {
+                if (e.target.files && e.target.files[0]) {
+                    loadUploadedImage(e.target.files[0]);
+                    e.target.value = '';
+                }
+            });
+
+            // Drag & Drop onto viewport
+            const dropZone = document.getElementById('dropZone');
+            ['dragenter', 'dragover'].forEach(evt => {
+                dropZone.addEventListener(evt, (e) => {
+                    e.preventDefault();
+                    dropZone.classList.add('drop-active');
+                });
+            });
+            ['dragleave', 'drop'].forEach(evt => {
+                dropZone.addEventListener(evt, (e) => {
+                    e.preventDefault();
+                    dropZone.classList.remove('drop-active');
+                });
+            });
+            dropZone.addEventListener('drop', (e) => {
+                if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+                    loadUploadedImage(e.dataTransfer.files[0]);
+                }
+            });
+
+            // Header Action Buttons
+            document.getElementById('btnScanObject').addEventListener('click', () => runAnimatedScan());
+            document.getElementById('btnLoadDemo').addEventListener('click', () => {
+                generateBotanicalDemo();
+                runAnimatedScan();
+                showToast('Loaded Botanical Flower Demo');
+            });
+
+            document.getElementById('btnRandomize').addEventListener('click', () => {
+                state.seed = Math.floor(1000 + Math.random() * 8999);
+                document.getElementById('seedDisplay').textContent = state.seed;
+                scheduleUpdate(true);
+            });
+
+            // Hold-to-Compare Original (Mouse + Touch)
+            const btnCompare = document.getElementById('btnCompare');
+            const startCompare = (e) => {
+                e.preventDefault();
+                state.showingOriginal = true;
+                renderComposition();
+            };
+            const endCompare = () => {
+                if (!state.showingOriginal) return;
+                state.showingOriginal = false;
+                renderComposition();
+            };
+            btnCompare.addEventListener('mousedown', startCompare);
+            btnCompare.addEventListener('touchstart', startCompare, { passive: false });
+            window.addEventListener('mouseup', endCompare);
+            window.addEventListener('touchend', endCompare);
+
+            // Export PNG
+            document.getElementById('btnExport').addEventListener('click', () => {
+                try {
+                    const link = document.createElement('a');
+                    link.download = `FRGMNT-${state.seed}.png`;
+                    link.href = mainCanvas.toDataURL('image/png');
+                    link.click();
+                    showToast('Exported high-res PNG');
+                } catch (err) {
+                    showToast('Export failed: ' + err.message);
+                }
+            });
+
+            // Presets
+            document.querySelectorAll('.preset-btn').forEach(btn => {
+                btn.addEventListener('click', () => applyPreset(btn.dataset.preset));
+            });
+
+            // Scan & Grid Controls
+            document.querySelectorAll('.split-mode-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    state.splitMode = btn.dataset.split;
+                    syncControlsFromState();
+                    scheduleUpdate(true);
+                });
+            });
+
+            document.getElementById('ctrlMaxDepth').addEventListener('input', (e) => {
+                state.maxDepth = Number(e.target.value);
+                document.getElementById('valMaxDepth').textContent = state.maxDepth;
+                scheduleUpdate(true);
+            });
+
+            document.getElementById('ctrlSensitivity').addEventListener('input', (e) => {
+                state.sensitivity = Number(e.target.value);
+                document.getElementById('valSensitivity').textContent = `${state.sensitivity}%`;
+                scheduleUpdate(true);
+            });
+
+            document.getElementById('ctrlMinCell').addEventListener('input', (e) => {
+                state.minCellSize = Number(e.target.value);
+                document.getElementById('valMinCell').textContent = `${state.minCellSize}px`;
+                scheduleUpdate(true);
+            });
+
+            document.getElementById('ctrlIsolateBg').addEventListener('change', (e) => {
+                state.isolateBg = e.target.checked;
+                scheduleUpdate(true);
+            });
+
+            document.getElementById('ctrlBgThreshold').addEventListener('input', (e) => {
+                state.bgThreshold = Number(e.target.value);
+                document.getElementById('valBgThreshold').textContent = state.bgThreshold;
+                scheduleUpdate(true);
+            });
+
+            document.querySelectorAll('.void-color-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    state.voidColor = btn.dataset.void;
+                    syncControlsFromState();
+                    scheduleUpdate(false);
+                });
+            });
+
+            document.getElementById('ctrlShowGrid').addEventListener('change', (e) => {
+                state.showGrid = e.target.checked;
+                scheduleUpdate(false);
+            });
+
+            // Fragment / Smear Controls
+            document.getElementById('ctrlSmearRatio').addEventListener('input', (e) => {
+                state.smearRatio = Number(e.target.value);
+                document.getElementById('valSmearRatio').textContent = `${state.smearRatio}%`;
+                scheduleUpdate(false);
+            });
+
+            document.querySelectorAll('.dir-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    state.smearDir = btn.dataset.dir;
+                    syncControlsFromState();
+                    scheduleUpdate(false);
+                });
+            });
+
+            document.getElementById('ctrlSampleMode').addEventListener('change', (e) => {
+                state.sampleMode = e.target.value;
+                scheduleUpdate(false);
+            });
+
+            document.getElementById('ctrlContrast').addEventListener('input', (e) => {
+                state.contrast = Number(e.target.value);
+                document.getElementById('valContrast').textContent = `${state.contrast}%`;
+                scheduleUpdate(false);
+            });
+
+            document.getElementById('ctrlShift').addEventListener('input', (e) => {
+                state.shift = Number(e.target.value);
+                document.getElementById('valShift').textContent = `${state.shift}px`;
+                scheduleUpdate(false);
+            });
+
+            // Typography Controls
+            document.getElementById('ctrlTypeEnabled').addEventListener('change', (e) => {
+                state.typeEnabled = e.target.checked;
+                scheduleUpdate(false);
+            });
+
+            document.getElementById('ctrlTypeDensity').addEventListener('input', (e) => {
+                state.typeDensity = Number(e.target.value);
+                document.getElementById('valTypeDensity').textContent = `${state.typeDensity}%`;
+                scheduleUpdate(false);
+            });
+
+            document.getElementById('ctrlTypeScale').addEventListener('input', (e) => {
+                state.typeScale = Number(e.target.value);
+                document.getElementById('valTypeScale').textContent = `${state.typeScale.toFixed(2)}×`;
+                scheduleUpdate(false);
+            });
+
+            document.getElementById('ctrlTypeColor').addEventListener('change', (e) => {
+                state.typeColor = e.target.value;
+                scheduleUpdate(false);
+            });
+
+            document.getElementById('ctrlShowIndex').addEventListener('change', (e) => {
+                state.showIndex = e.target.checked;
+                scheduleUpdate(false);
+            });
+
+            document.getElementById('ctrlWordCorpus').addEventListener('input', (e) => {
+                state.wordCorpus = e.target.value;
+                scheduleUpdate(false);
+            });
+        }
+
+        // -------------------- BOOTSTRAP --------------------
+        window.addEventListener('DOMContentLoaded', () => {
+            initEventListeners();
+            syncControlsFromState();
+            generateBotanicalDemo();
+            runAnimatedScan();
+        });
+    </script>
+</body>
+</html>

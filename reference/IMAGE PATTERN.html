@@ -1,0 +1,2154 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FRGMNT Studio — Generative Object Scanner &amp; Inline Cutout Engine</title>
+
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+          colors: {
+            studio: {
+              bg: '#09090b',
+              panel: '#111114',
+              surface: '#18181b',
+              border: '#27272a',
+              text: '#fafafa',
+              muted: '#a1a1aa',
+              cyan: '#38bdf8',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      background-color: #09090b;
+      color: #fafafa;
+      font-family: 'Inter', system-ui, sans-serif;
+      margin: 0;
+      padding: 0;
+      overflow-x: hidden;
+    }
+
+    /* Dot-grid canvas stage */
+    .dot-stage {
+      background-color: #09090b;
+      background-image: radial-gradient(rgba(255, 255, 255, 0.11) 1px, transparent 1px);
+      background-size: 20px 20px;
+    }
+
+    /* Custom studio range sliders */
+    input[type="range"].studio-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 4px;
+      background: #27272a;
+      border-radius: 999px;
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"].studio-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #fafafa;
+      border: 2px solid #09090b;
+      box-shadow: 0 0 0 1px #3f3f46, 0 2px 6px rgba(0, 0, 0, 0.6);
+      transition: transform 0.12s ease, background-color 0.12s ease;
+    }
+
+    input[type="range"].studio-slider::-webkit-slider-thumb:hover {
+      background: #38bdf8;
+      transform: scale(1.15);
+    }
+
+    input[type="range"].studio-slider::-moz-range-thumb {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #fafafa;
+      border: 2px solid #09090b;
+      box-shadow: 0 0 0 1px #3f3f46, 0 2px 6px rgba(0, 0, 0, 0.6);
+      transition: transform 0.12s ease, background-color 0.12s ease;
+    }
+
+    input[type="range"].studio-slider::-moz-range-thumb:hover {
+      background: #38bdf8;
+      transform: scale(1.15);
+    }
+
+    /* Custom subtle scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #111114;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #27272a;
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #3f3f46;
+    }
+
+    /* Status pulse animation */
+    @keyframes pulseCyan {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.85); }
+    }
+    .pulse-cyan {
+      animation: pulseCyan 1.1s infinite ease-in-out;
+    }
+
+    /* Canvas stack sizing */
+    .canvas-frame {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      max-width: 100%;
+      max-height: calc(100vh - 130px);
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.08);
+      border-radius: 6px;
+      overflow: hidden;
+      background: #111114;
+    }
+
+    .canvas-frame canvas {
+      display: block;
+      max-width: 100%;
+      max-height: calc(100vh - 130px);
+      width: auto;
+      height: auto;
+      touch-action: none;
+    }
+
+    #scanOverlayCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body class="bg-studio-bg text-studio-text min-h-screen flex flex-col lg:h-screen lg:overflow-hidden selection:bg-studio-cyan/30 selection:text-white">
+
+  <!-- ==================== TOP HEADER BAR ==================== -->
+  <header class="h-14 shrink-0 bg-studio-panel border-b border-studio-border px-3 sm:px-4 flex items-center justify-between gap-2 z-30">
+    <!-- Brand -->
+    <div class="flex items-center gap-2.5 min-w-0">
+      <div class="w-8 h-8 rounded-md bg-studio-surface border border-studio-border flex items-center justify-center font-mono text-xs font-semibold tracking-tighter text-studio-cyan shadow-inner shrink-0">
+        FR
+      </div>
+      <div class="flex items-baseline gap-2 truncate">
+        <h1 class="text-sm font-semibold tracking-tight text-studio-text truncate">FRGMNT Studio</h1>
+        <span class="hidden md:inline-block font-mono text-[10px] uppercase tracking-widest text-studio-muted px-1.5 py-0.5 rounded bg-studio-surface border border-studio-border">
+          CV-CUTOUT v2.4
+        </span>
+      </div>
+    </div>
+
+    <!-- Action Controls -->
+    <div class="flex items-center gap-1.5 sm:gap-2">
+      <!-- Hidden file input -->
+      <input type="file" id="fileInput" accept="image/*" class="hidden" />
+
+      <button id="btnUpload" type="button" title="Upload source image"
+        class="px-2.5 sm:px-3 py-1.5 rounded-md bg-studio-surface hover:bg-zinc-800 border border-studio-border text-xs font-medium text-studio-text flex items-center gap-1.5 transition-colors">
+        <svg class="w-3.5 h-3.5 text-studio-muted" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M12 4v12m0-12l-4 4m4-4l4 4" />
+        </svg>
+        <span class="hidden sm:inline">Upload</span>
+      </button>
+
+      <button id="btnScan" type="button" title="Run saliency scan animation"
+        class="px-2.5 sm:px-3 py-1.5 rounded-md bg-studio-surface hover:bg-zinc-800 border border-studio-border hover:border-studio-cyan/60 text-xs font-medium text-studio-text flex items-center gap-1.5 transition-colors">
+        <svg class="w-3.5 h-3.5 text-studio-cyan" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 8V6a2 2 0 012-2h2M4 16v2a2 2 0 002 2h2m8-16h2a2 2 0 012 2v2m-4 12h2a2 2 0 002-2v-2M7 12h10" />
+        </svg>
+        <span class="hidden sm:inline">Scan Object</span>
+      </button>
+
+      <button id="btnSeed" type="button" title="Generate new deterministic seed"
+        class="px-2.5 sm:px-3 py-1.5 rounded-md bg-studio-surface hover:bg-zinc-800 border border-studio-border text-xs font-medium text-studio-text flex items-center gap-1.5 transition-colors">
+        <svg class="w-3.5 h-3.5 text-studio-muted" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h5M20 20v-5h-5M5.6 15A8 8 0 0019 13M18.4 9A8 8 0 005 11" />
+        </svg>
+        <span class="hidden md:inline">Seed</span>
+      </button>
+
+      <button id="btnCompare" type="button" title="Hold to compare original photo"
+        class="px-2.5 sm:px-3 py-1.5 rounded-md bg-studio-surface hover:bg-zinc-800 active:bg-studio-cyan/20 active:border-studio-cyan border border-studio-border text-xs font-medium text-studio-text flex items-center gap-1.5 transition-colors select-none">
+        <svg class="w-3.5 h-3.5 text-studio-muted" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+          <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+        </svg>
+        <span class="hidden md:inline">Original</span>
+      </button>
+
+      <button id="btnExport" type="button"
+        class="px-3 sm:px-3.5 py-1.5 rounded-md bg-studio-cyan hover:bg-sky-300 text-zinc-950 text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-sm">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M12 4v12m0 0l-4-4m4 4l4-4" />
+        </svg>
+        <span>Export PNG</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ==================== MAIN WORKSPACE (SPLIT VIEW) ==================== -->
+  <div class="flex-1 flex flex-col lg:flex-row min-h-0 overflow-hidden">
+
+    <!-- LEFT / CENTER VIEWPORT -->
+    <main id="viewportStage" class="relative flex-1 dot-stage flex items-center justify-center p-4 sm:p-6 min-h-[460px] lg:min-h-0 overflow-hidden">
+
+      <!-- Floating Top-Left Telemetry HUD -->
+      <div class="absolute top-3 left-3 sm:top-4 sm:left-4 z-20 pointer-events-none flex flex-wrap items-center gap-2 font-mono text-[11px]">
+        <div class="px-2.5 py-1 rounded-md bg-studio-panel/90 backdrop-blur border border-studio-border flex items-center gap-2 shadow-lg">
+          <span id="hudStatusDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+          <span id="hudStatusText" class="text-studio-text tracking-wide">READY</span>
+        </div>
+        <div class="px-2.5 py-1 rounded-md bg-studio-panel/90 backdrop-blur border border-studio-border text-studio-muted shadow-lg">
+          SLOTS <span id="hudSlots" class="text-studio-cyan font-semibold ml-1">11</span>
+        </div>
+        <div class="hidden sm:block px-2.5 py-1 rounded-md bg-studio-panel/90 backdrop-blur border border-studio-border text-studio-muted shadow-lg">
+          RES <span id="hudRes" class="text-studio-text ml-1">900×1200</span>
+        </div>
+      </div>
+
+      <!-- Drag-and-Drop File Overlay -->
+      <div id="dropOverlay" class="hidden absolute inset-4 z-30 rounded-xl border-2 border-dashed border-studio-cyan bg-studio-bg/85 backdrop-blur-sm flex flex-col items-center justify-center gap-2 pointer-events-none">
+        <div class="w-12 h-12 rounded-full bg-studio-cyan/15 border border-studio-cyan/50 flex items-center justify-center text-studio-cyan">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M12 4v12m0-12l-4 4m4-4l4 4" />
+          </svg>
+        </div>
+        <p class="text-sm font-medium text-studio-text">Drop photograph to scan &amp; excise</p>
+        <p class="font-mono text-[11px] text-studio-muted">PNG, JPG, WEBP — normalized to 1200px max edge</p>
+      </div>
+
+      <!-- Dual Stacked Canvases -->
+      <div class="canvas-frame">
+        <canvas id="mainCanvas" width="900" height="1200"></canvas>
+        <canvas id="scanOverlayCanvas" width="900" height="1200"></canvas>
+      </div>
+
+      <!-- Bottom Viewport Hint -->
+      <div class="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 pointer-events-none hidden sm:flex items-center gap-2 px-3 py-1 rounded-full bg-studio-panel/85 backdrop-blur border border-studio-border font-mono text-[10px] text-studio-muted">
+        <span class="text-studio-cyan">INTERACTIVE:</span>
+        <span>Drag any excised box on the photo to reposition its inline cutout</span>
+      </div>
+
+      <!-- Non-blocking Toast Message Box -->
+      <div id="toastBox" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-3.5 py-2 rounded-lg bg-studio-surface border border-studio-cyan/60 text-xs font-mono text-studio-text shadow-2xl opacity-0 pointer-events-none transition-opacity duration-200">
+        Exported PNG
+      </div>
+    </main>
+
+    <!-- RIGHT INSPECTOR SIDEBAR (360px) -->
+    <aside class="w-full lg:w-[360px] shrink-0 bg-studio-panel border-t lg:border-t-0 lg:border-l border-studio-border flex flex-col min-h-0">
+
+      <!-- Persistent 2x2 Presets Selector -->
+      <div class="p-4 border-b border-studio-border">
+        <div class="flex items-center justify-between mb-2.5">
+          <span class="font-mono text-[10px] uppercase tracking-widest text-studio-muted">Studio Presets</span>
+          <span id="activePresetLabel" class="font-mono text-[10px] text-studio-cyan">Crosswalk Editorial</span>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" data-preset="crosswalk"
+            class="preset-btn px-2.5 py-2 rounded-md bg-studio-surface border border-studio-cyan/70 text-left transition-all hover:bg-zinc-800">
+            <div class="text-xs font-medium text-studio-text">Crosswalk Editorial</div>
+            <div class="font-mono text-[10px] text-studio-muted mt-0.5">#dcdcdc · Classic</div>
+          </button>
+          <button type="button" data-preset="gallery"
+            class="preset-btn px-2.5 py-2 rounded-md bg-studio-surface border border-studio-border text-left transition-all hover:bg-zinc-800">
+            <div class="text-xs font-medium text-studio-text">Gallery White</div>
+            <div class="font-mono text-[10px] text-studio-muted mt-0.5">#ffffff · Minimal</div>
+          </button>
+          <button type="button" data-preset="darkroom"
+            class="preset-btn px-2.5 py-2 rounded-md bg-studio-surface border border-studio-border text-left transition-all hover:bg-zinc-800">
+            <div class="text-xs font-medium text-studio-text">Darkroom Void</div>
+            <div class="font-mono text-[10px] text-studio-muted mt-0.5">#09090b · Inverted</div>
+          </button>
+          <button type="button" data-preset="telemetry"
+            class="preset-btn px-2.5 py-2 rounded-md bg-studio-surface border border-studio-border text-left transition-all hover:bg-zinc-800">
+            <div class="text-xs font-medium text-studio-text">CV Telemetry</div>
+            <div class="font-mono text-[10px] text-studio-muted mt-0.5">Indexed · Outlines</div>
+          </button>
+        </div>
+      </div>
+
+      <!-- Tabbed Navigation -->
+      <div class="grid grid-cols-3 border-b border-studio-border bg-studio-bg/40 px-2 pt-2 gap-1">
+        <button type="button" data-tab="typography"
+          class="tab-btn py-2 text-xs font-medium rounded-t-md border-b-2 border-studio-cyan text-studio-text bg-studio-panel transition-colors">
+          Typography
+        </button>
+        <button type="button" data-tab="scan"
+          class="tab-btn py-2 text-xs font-medium rounded-t-md border-b-2 border-transparent text-studio-muted hover:text-studio-text transition-colors">
+          Cutout Scan
+        </button>
+        <button type="button" data-tab="layout"
+          class="tab-btn py-2 text-xs font-medium rounded-t-md border-b-2 border-transparent text-studio-muted hover:text-studio-text transition-colors">
+          Layout
+        </button>
+      </div>
+
+      <!-- Scrollable Inspector Controls -->
+      <div class="flex-1 overflow-y-auto p-4 space-y-5">
+
+        <!-- ==================== TAB 1: TYPOGRAPHY ==================== -->
+        <section id="tab-typography" class="tab-panel space-y-4">
+          <!-- Tokenized Text Input -->
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <label for="textInput" class="font-mono text-[10px] uppercase tracking-widest text-studio-muted">
+                Tokenized Copy (<span class="text-studio-cyan">[]</span> = Cutout)
+              </label>
+              <span id="tokenCountBadge" class="font-mono text-[10px] text-studio-muted">11 slots</span>
+            </div>
+            <textarea id="textInput" rows="4" spellcheck="false"
+              class="w-full rounded-md bg-studio-bg border border-studio-border focus:border-studio-cyan focus:outline-none p-2.5 text-xs leading-relaxed text-studio-text font-mono resize-y"
+              placeholder="Type text with [] where cutouts appear..."></textarea>
+
+            <!-- Quick Per-Word Actions -->
+            <div class="grid grid-cols-2 gap-2 mt-2">
+              <button id="btnAutoPerWord" type="button"
+                class="px-2.5 py-1.5 rounded-md bg-studio-surface hover:bg-zinc-800 border border-studio-border hover:border-studio-cyan/50 text-[11px] font-medium text-studio-text transition-colors">
+                Auto [] Per Word
+              </button>
+              <button id="btnClearSlots" type="button"
+                class="px-2.5 py-1.5 rounded-md bg-studio-surface hover:bg-zinc-800 border border-studio-border text-[11px] font-medium text-studio-muted hover:text-studio-text transition-colors">
+                Clear []
+              </button>
+            </div>
+          </div>
+
+          <hr class="border-studio-border" />
+
+          <!-- Sliders -->
+          <div class="space-y-3.5">
+            <div>
+              <div class="flex justify-between text-xs mb-1.5">
+                <span class="text-studio-muted">Font Size</span>
+                <span id="valFontSize" class="font-mono text-[11px] text-studio-text">28px</span>
+              </div>
+              <input id="slFontSize" type="range" min="16" max="54" step="1" value="28" class="studio-slider" />
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs mb-1.5">
+                <span class="text-studio-muted">Line Height</span>
+                <span id="valLineHeight" class="font-mono text-[11px] text-studio-text">2.10×</span>
+              </div>
+              <input id="slLineHeight" type="range" min="1.3" max="3.0" step="0.05" value="2.1" class="studio-slider" />
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs mb-1.5">
+                <span class="text-studio-muted">Cutout Height Scale</span>
+                <span id="valCutoutScale" class="font-mono text-[11px] text-studio-text">1.65×</span>
+              </div>
+              <input id="slCutoutScale" type="range" min="0.9" max="2.6" step="0.05" value="1.65" class="studio-slider" />
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs mb-1.5">
+                <span class="text-studio-muted">Bracket Spacing</span>
+                <span id="valBracketSpacing" class="font-mono text-[11px] text-studio-text">7px</span>
+              </div>
+              <input id="slBracketSpacing" type="range" min="2" max="20" step="1" value="7" class="studio-slider" />
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs mb-1.5">
+                <span class="text-studio-muted">Corner Radius</span>
+                <span id="valCornerRadius" class="font-mono text-[11px] text-studio-text">3px</span>
+              </div>
+              <input id="slCornerRadius" type="range" min="0" max="14" step="1" value="3" class="studio-slider" />
+            </div>
+          </div>
+
+          <hr class="border-studio-border" />
+
+          <!-- Paper Color Swatches -->
+          <div>
+            <div class="flex justify-between items-center mb-2">
+              <span class="text-xs text-studio-muted">Editorial Paper Color</span>
+              <span id="valPaperColor" class="font-mono text-[11px] text-studio-text">#dcdcdc</span>
+            </div>
+            <div class="grid grid-cols-4 gap-2">
+              <button type="button" data-paper="#dcdcdc" title="Editorial Stone (#dcdcdc)"
+                class="paper-swatch h-9 rounded-md border-2 border-studio-cyan flex items-center justify-center text-[10px] font-mono text-zinc-900 font-semibold"
+                style="background:#dcdcdc;">STONE</button>
+              <button type="button" data-paper="#f4f4f0" title="Warm Gallery (#f4f4f0)"
+                class="paper-swatch h-9 rounded-md border border-studio-border flex items-center justify-center text-[10px] font-mono text-zinc-900 font-semibold"
+                style="background:#f4f4f0;">WARM</button>
+              <button type="button" data-paper="#ffffff" title="Pure White (#ffffff)"
+                class="paper-swatch h-9 rounded-md border border-studio-border flex items-center justify-center text-[10px] font-mono text-zinc-900 font-semibold"
+                style="background:#ffffff;">WHITE</button>
+              <button type="button" data-paper="#09090b" title="Darkroom Void (#09090b)"
+                class="paper-swatch h-9 rounded-md border border-studio-border flex items-center justify-center text-[10px] font-mono text-zinc-100 font-semibold"
+                style="background:#09090b;">VOID</button>
+            </div>
+          </div>
+
+          <!-- Text Ink Color -->
+          <div>
+            <span class="block text-xs text-studio-muted mb-2">Text Ink Color</span>
+            <div class="grid grid-cols-3 gap-1.5">
+              <button type="button" data-ink="auto"
+                class="ink-btn py-1.5 rounded-md bg-studio-surface border border-studio-cyan text-[11px] font-medium text-studio-text">
+                Auto
+              </button>
+              <button type="button" data-ink="dark"
+                class="ink-btn py-1.5 rounded-md bg-studio-surface border border-studio-border text-[11px] font-medium text-studio-muted hover:text-studio-text">
+                Charcoal
+              </button>
+              <button type="button" data-ink="light"
+                class="ink-btn py-1.5 rounded-md bg-studio-surface border border-studio-border text-[11px] font-medium text-studio-muted hover:text-studio-text">
+                White
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== TAB 2: CUTOUT SCAN ==================== -->
+        <section id="tab-scan" class="tab-panel hidden space-y-4">
+          <div class="p-3 rounded-md bg-studio-surface/70 border border-studio-border text-[11px] text-studio-muted leading-relaxed">
+            Scanner evaluates local luminance variance, saturation delta, and contrast on the bottom photo to lock onto salient subjects.
+          </div>
+
+          <div class="space-y-3.5">
+            <div>
+              <div class="flex justify-between text-xs mb-1.5">
+                <span class="text-studio-muted">Saliency Bias</span>
+                <span id="valSaliencyBias" class="font-mono text-[11px] text-studio-text">85%</span>
+              </div>
+              <input id="slSaliencyBias" type="range" min="0" max="100" step="1" value="85" class="studio-slider" />
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs mb-1.5">
+                <span class="text-studio-muted">Cutout Size Scale</span>
+                <span id="valCutoutSize" class="font-mono text-[11px] text-studio-text">1.00×</span>
+              </div>
+              <input id="slCutoutSize" type="range" min="0.55" max="1.6" step="0.05" value="1.0" class="studio-slider" />
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs mb-1.5">
+                <span class="text-studio-muted">Aspect Ratio Variance</span>
+                <span id="valAspectVariance" class="font-mono text-[11px] text-studio-text">68%</span>
+              </div>
+              <input id="slAspectVariance" type="range" min="0" max="100" step="1" value="68" class="studio-slider" />
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs mb-1.5">
+                <span class="text-studio-muted">Min Cutout Spacing</span>
+                <span id="valMinPadding" class="font-mono text-[11px] text-studio-text">18px</span>
+              </div>
+              <input id="slMinPadding" type="range" min="4" max="56" step="2" value="18" class="studio-slider" />
+            </div>
+          </div>
+
+          <hr class="border-studio-border" />
+
+          <!-- Void Style -->
+          <div>
+            <span class="block text-xs text-studio-muted mb-2">Excised Void Style</span>
+            <div class="grid grid-cols-3 gap-1.5">
+              <button type="button" data-void="match"
+                class="void-btn py-1.5 rounded-md bg-studio-surface border border-studio-cyan text-[11px] font-medium text-studio-text">
+                Match Paper
+              </button>
+              <button type="button" data-void="outline"
+                class="void-btn py-1.5 rounded-md bg-studio-surface border border-studio-border text-[11px] font-medium text-studio-muted hover:text-studio-text">
+                Outlined
+              </button>
+              <button type="button" data-void="dark"
+                class="void-btn py-1.5 rounded-md bg-studio-surface border border-studio-border text-[11px] font-medium text-studio-muted hover:text-studio-text">
+                Dark Void
+              </button>
+            </div>
+          </div>
+
+          <!-- Show Index Tags Toggle -->
+          <div class="flex items-center justify-between p-3 rounded-md bg-studio-surface border border-studio-border">
+            <div>
+              <div class="text-xs font-medium text-studio-text">Show Index Tags</div>
+              <div class="font-mono text-[10px] text-studio-muted mt-0.5">CV crosshairs &amp; monospace IDs</div>
+            </div>
+            <label class="relative inline-flex items-center cursor-pointer">
+              <input id="chkIndexTags" type="checkbox" class="sr-only peer" />
+              <div class="w-9 h-5 bg-zinc-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-studio-cyan"></div>
+            </label>
+          </div>
+
+          <button id="btnResetManual" type="button"
+            class="w-full py-2 rounded-md bg-studio-surface hover:bg-zinc-800 border border-studio-border text-xs font-medium text-studio-muted hover:text-studio-text transition-colors">
+            Reset Manually Dragged Cutouts
+          </button>
+        </section>
+
+        <!-- ==================== TAB 3: LAYOUT ==================== -->
+        <section id="tab-layout" class="tab-panel hidden space-y-4">
+          <!-- Aspect Ratio -->
+          <div>
+            <span class="block text-xs text-studio-muted mb-2">Poster Aspect Ratio</span>
+            <div class="grid grid-cols-3 gap-2">
+              <button type="button" data-ratio="3:4"
+                class="ratio-btn py-2 rounded-md bg-studio-surface border border-studio-cyan text-xs font-mono text-studio-text">
+                3:4
+                <span class="block text-[9px] text-studio-muted">900×1200</span>
+              </button>
+              <button type="button" data-ratio="4:5"
+                class="ratio-btn py-2 rounded-md bg-studio-surface border border-studio-border text-xs font-mono text-studio-muted hover:text-studio-text">
+                4:5
+                <span class="block text-[9px] text-studio-muted">960×1200</span>
+              </button>
+              <button type="button" data-ratio="1:1"
+                class="ratio-btn py-2 rounded-md bg-studio-surface border border-studio-border text-xs font-mono text-studio-muted hover:text-studio-text">
+                1:1
+                <span class="block text-[9px] text-studio-muted">1080×1080</span>
+              </button>
+            </div>
+          </div>
+
+          <hr class="border-studio-border" />
+
+          <!-- Split Ratio -->
+          <div>
+            <div class="flex justify-between text-xs mb-1.5">
+              <span class="text-studio-muted">Top / Bottom Split</span>
+              <span id="valSplitRatio" class="font-mono text-[11px] text-studio-text">50% / 50%</span>
+            </div>
+            <input id="slSplitRatio" type="range" min="36" max="64" step="1" value="50" class="studio-slider" />
+          </div>
+
+          <!-- Horizontal Text Padding -->
+          <div>
+            <div class="flex justify-between text-xs mb-1.5">
+              <span class="text-studio-muted">Editorial Margin</span>
+              <span id="valMarginX" class="font-mono text-[11px] text-studio-text">8%</span>
+            </div>
+            <input id="slMarginX" type="range" min="4" max="20" step="1" value="8" class="studio-slider" />
+          </div>
+
+          <hr class="border-studio-border" />
+
+          <!-- Demo Source Reset -->
+          <div class="p-3 rounded-md bg-studio-surface border border-studio-border space-y-2.5">
+            <div class="text-xs font-medium text-studio-text">Source Photograph</div>
+            <p class="text-[11px] text-studio-muted leading-relaxed">
+              Upload any local image or restore the procedural zero-CORS urban crosswalk photograph.
+            </p>
+            <button id="btnRestoreDemo" type="button"
+              class="w-full py-1.5 rounded-md bg-studio-bg hover:bg-zinc-800 border border-studio-border text-xs font-medium text-studio-text transition-colors">
+              Restore Crosswalk Demo
+            </button>
+          </div>
+        </section>
+      </div>
+
+      <!-- Inspector Footer: Active SEED & Render Time -->
+      <footer class="h-11 shrink-0 px-4 border-t border-studio-border bg-studio-bg/60 flex items-center justify-between font-mono text-[11px] text-studio-muted">
+        <div>
+          SEED <span id="footerSeed" class="text-studio-text font-medium ml-1">402819</span>
+        </div>
+        <div>
+          RENDER <span id="footerRenderMs" class="text-studio-cyan font-medium ml-1">4.2ms</span>
+        </div>
+      </footer>
+    </aside>
+  </div>
+
+  <!-- ==================== CORE ENGINE SCRIPT ==================== -->
+  <script>
+    (function () {
+      'use strict';
+
+      // -----------------------------------------------------------------------
+      // 1. DETERMINISTIC PRNG (Mulberry32)
+      // -----------------------------------------------------------------------
+      function createRNG(seed) {
+        let a = seed >>> 0;
+        return function () {
+          a |= 0;
+          a = (a + 0x6D2B79F5) | 0;
+          let t = Math.imul(a ^ (a >>> 15), 1 | a);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+
+      // -----------------------------------------------------------------------
+      // 2. APPLICATION STATE & PRESETS
+      // -----------------------------------------------------------------------
+      const ASPECT_MAP = {
+        '3:4': { w: 900, h: 1200 },
+        '4:5': { w: 960, h: 1200 },
+        '1:1': { w: 1080, h: 1080 },
+      };
+
+      const state = {
+        seed: 402819,
+        aspectRatio: '3:4',
+        splitRatio: 0.5,
+        marginX: 0.08,
+        text: 'Long [] shadows [] stretch [] across [] the [] rhythmic white [] stripes [] of a [] bustling [] city [] tide. []',
+
+        // Typography
+        fontSize: 28,
+        lineHeight: 2.1,
+        cutoutScale: 1.65,
+        bracketSpacing: 7,
+        cornerRadius: 3,
+        paperColor: '#dcdcdc',
+        inkMode: 'auto', // 'auto' | 'dark' | 'light'
+
+        // Cutout Scan
+        saliencyBias: 0.85,
+        cutoutSize: 1.0,
+        aspectVariance: 0.68,
+        minPadding: 18,
+        voidStyle: 'match', // 'match' | 'outline' | 'dark'
+        showIndexTags: false,
+
+        // Runtime
+        cutouts: [],
+        showOriginal: false,
+        isScanning: false,
+        activePreset: 'crosswalk',
+      };
+
+      const PRESETS = {
+        crosswalk: {
+          label: 'Crosswalk Editorial',
+          paperColor: '#dcdcdc',
+          inkMode: 'auto',
+          voidStyle: 'match',
+          showIndexTags: false,
+          cornerRadius: 3,
+          fontSize: 28,
+          cutoutScale: 1.65,
+          aspectVariance: 0.68,
+        },
+        gallery: {
+          label: 'Gallery White',
+          paperColor: '#ffffff',
+          inkMode: 'dark',
+          voidStyle: 'match',
+          showIndexTags: false,
+          cornerRadius: 2,
+          fontSize: 26,
+          cutoutScale: 1.55,
+          aspectVariance: 0.5,
+        },
+        darkroom: {
+          label: 'Darkroom Void',
+          paperColor: '#09090b',
+          inkMode: 'light',
+          voidStyle: 'dark',
+          showIndexTags: false,
+          cornerRadius: 4,
+          fontSize: 28,
+          cutoutScale: 1.7,
+          aspectVariance: 0.72,
+        },
+        telemetry: {
+          label: 'CV Telemetry',
+          paperColor: '#f4f4f0',
+          inkMode: 'dark',
+          voidStyle: 'outline',
+          showIndexTags: true,
+          cornerRadius: 2,
+          fontSize: 27,
+          cutoutScale: 1.65,
+          aspectVariance: 0.65,
+        },
+      };
+
+      // -----------------------------------------------------------------------
+      // 3. DOM & CANVAS REFERENCES
+      // -----------------------------------------------------------------------
+      const mainCanvas = document.getElementById('mainCanvas');
+      const mainCtx = mainCanvas.getContext('2d', { alpha: false });
+      const scanCanvas = document.getElementById('scanOverlayCanvas');
+      const scanCtx = scanCanvas.getContext('2d');
+
+      // Offscreen source image canvas + cached pixel buffer for fast saliency
+      const sourceCanvas = document.createElement('canvas');
+      const sourceCtx = sourceCanvas.getContext('2d', { willReadFrequently: true });
+      let sourcePixels = null; // Uint8ClampedArray
+      let sourceW = 0;
+      let sourceH = 0;
+
+      // Current cover-fit transform for bottom half
+      let coverTransform = {
+        cropX: 0,
+        cropY: 0,
+        cropW: 1200,
+        cropH: 800,
+        destX: 0,
+        destY: 600,
+        destW: 900,
+        destH: 600,
+      };
+
+      // Interactive drag state
+      let dragState = {
+        active: false,
+        cutoutIndex: -1,
+        offsetX: 0,
+        offsetY: 0,
+        hoverIndex: -1,
+      };
+
+      let scanAnimId = null;
+      let toastTimer = null;
+
+      // -----------------------------------------------------------------------
+      // 4. ZERO-CORS PROCEDURAL OVERHEAD CROSSWALK DEMO
+      // -----------------------------------------------------------------------
+      function generateCrosswalkDemo() {
+        const W = 1200;
+        const H = 800;
+        sourceCanvas.width = W;
+        sourceCanvas.height = H;
+        const ctx = sourceCtx;
+        const rng = createRNG(90210);
+
+        // 1. Dark urban asphalt base
+        const bgGrad = ctx.createLinearGradient(0, 0, W, H);
+        bgGrad.addColorStop(0, '#2e3136');
+        bgGrad.addColorStop(0.5, '#383b42');
+        bgGrad.addColorStop(1, '#26292e');
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(0, 0, W, H);
+
+        // Subtle asphalt aggregate noise
+        for (let i = 0; i < 9000; i++) {
+          const nx = rng() * W;
+          const ny = rng() * H;
+          const lum = Math.floor(35 + rng() * 38);
+          ctx.fillStyle = `rgba(${lum},${lum + 2},${lum + 4},0.22)`;
+          ctx.fillRect(nx, ny, 2 + rng() * 2, 2 + rng() * 2);
+        }
+
+        // 2. Diagonal white zebra crosswalk stripes
+        ctx.save();
+        ctx.translate(W * 0.52, H * 0.55);
+        ctx.rotate(-0.56); // ~ -32 deg diagonal sweep
+
+        const stripeW = 46;
+        const stripeGap = 44;
+        const stripeLen = 580;
+
+        // Subtle road stop line parallel to crosswalk
+        ctx.fillStyle = 'rgba(225, 228, 232, 0.72)';
+        ctx.fillRect(-760, -stripeLen * 0.5 - 88, 1520, 14);
+
+        for (let x = -780; x <= 780; x += stripeW + stripeGap) {
+          // Slight perspective/wear variation
+          const alpha = 0.82 + rng() * 0.12;
+          ctx.fillStyle = `rgba(232, 234, 238, ${alpha.toFixed(2)})`;
+          ctx.fillRect(x, -stripeLen * 0.5, stripeW, stripeLen);
+
+          // Tire scuff marks over white paint
+          ctx.fillStyle = 'rgba(42, 45, 50, 0.14)';
+          for (let s = 0; s < 5; s++) {
+            const sy = -stripeLen * 0.5 + rng() * stripeLen;
+            ctx.fillRect(x, sy, stripeW, 4 + rng() * 10);
+          }
+        }
+        ctx.restore();
+
+        // 3. Stylized overhead pedestrians (~58 figures with long shadows)
+        const coatPalette = [
+          '#18191d', '#1f2229', '#252a34', '#16181c', // charcoal/black jackets
+          '#e8e8e4', '#d8dad6', '#f2f0ea',             // crisp white/cream shirts
+          '#b91c1c', '#dc2626',                         // striking crimson red
+          '#1d4ed8', '#1e3a5f',                         // navy/cobalt
+          '#d97706', '#ca8a04',                         // ochre/mustard
+          '#4d5d53', '#6b7280', '#7c2d12',              // olive/slate/rust
+        ];
+
+        const hairPalette = ['#111113', '#1c1917', '#292524', '#3f2e21', '#d6d3d1'];
+
+        // Generate pedestrian cluster mostly across crosswalk diagonal + upper asphalt
+        const pedestrians = [];
+        for (let i = 0; i < 62; i++) {
+          const px = 55 + rng() * (W - 110);
+          const py = 55 + rng() * (H - 110);
+
+          // Prevent heavy overlap between people
+          let tooClose = false;
+          for (let j = 0; j < pedestrians.length; j++) {
+            const dx = pedestrians[j].x - px;
+            const dy = pedestrians[j].y - py;
+            if (dx * dx + dy * dy < 54 * 54) {
+              tooClose = true;
+              break;
+            }
+          }
+          if (tooClose) continue;
+
+          pedestrians.push({
+            x: px,
+            y: py,
+            angle: (rng() > 0.45 ? 0.95 : -2.18) + (rng() - 0.5) * 0.55,
+            scale: 0.85 + rng() * 0.34,
+            coat: coatPalette[Math.floor(rng() * coatPalette.length)],
+            hair: hairPalette[Math.floor(rng() * hairPalette.length)],
+            hasBag: rng() > 0.52,
+            hasCap: rng() > 0.84,
+            stride: (rng() - 0.5) * 10,
+          });
+        }
+
+        // First pass: long directional cast shadows
+        ctx.save();
+        for (const p of pedestrians) {
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(-0.42); // consistent sun direction
+          const grad = ctx.createLinearGradient(0, 0, 62 * p.scale, 10);
+          grad.addColorStop(0, 'rgba(10, 12, 16, 0.55)');
+          grad.addColorStop(1, 'rgba(10, 12, 16, 0)');
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.ellipse(26 * p.scale, 4, 34 * p.scale, 13 * p.scale, 0.1, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+        ctx.restore();
+
+        // Second pass: overhead pedestrian bodies, bags, heads
+        for (const p of pedestrians) {
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.angle);
+          ctx.scale(p.scale, p.scale);
+
+          // Shoes / stepping feet
+          ctx.fillStyle = '#121316';
+          ctx.beginPath();
+          ctx.ellipse(-6, 12 + p.stride * 0.4, 5, 8, 0.1, 0, Math.PI * 2);
+          ctx.ellipse(7, -11 - p.stride * 0.4, 5, 8, -0.1, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Shoulders / coat torso
+          ctx.fillStyle = p.coat;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, 17, 11, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Subtle top-light shoulder highlight
+          ctx.fillStyle = 'rgba(255,255,255,0.12)';
+          ctx.beginPath();
+          ctx.ellipse(-3, -2, 12, 6, -0.2, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Optional backpack / shoulder tote
+          if (p.hasBag) {
+            ctx.fillStyle = p.coat === '#18191d' ? '#e5e7eb' : '#18181b';
+            ctx.beginPath();
+            ctx.roundRect(-9, -14, 18, 8, 3);
+            ctx.fill();
+          }
+
+          // Head
+          ctx.fillStyle = p.hasCap ? '#f5f5f4' : p.hair;
+          ctx.beginPath();
+          ctx.arc(0, 2, 7.2, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Cap brim or crown highlight
+          if (p.hasCap) {
+            ctx.fillStyle = '#e7e5e4';
+            ctx.beginPath();
+            ctx.ellipse(0, 8, 6, 3.5, 0, 0, Math.PI * 2);
+            ctx.fill();
+          } else {
+            ctx.fillStyle = 'rgba(255,255,255,0.14)';
+            ctx.beginPath();
+            ctx.arc(-2, 0, 2.6, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          ctx.restore();
+        }
+
+        // Subtle overhead lens vignette
+        const vig = ctx.createRadialGradient(W * 0.5, H * 0.5, H * 0.3, W * 0.5, H * 0.5, W * 0.72);
+        vig.addColorStop(0, 'rgba(0,0,0,0)');
+        vig.addColorStop(1, 'rgba(0,0,0,0.34)');
+        ctx.fillStyle = vig;
+        ctx.fillRect(0, 0, W, H);
+
+        cacheSourcePixels();
+      }
+
+      function cacheSourcePixels() {
+        sourceW = sourceCanvas.width;
+        sourceH = sourceCanvas.height;
+        try {
+          sourcePixels = sourceCtx.getImageData(0, 0, sourceW, sourceH).data;
+        } catch (err) {
+          console.error('Failed to read source pixels:', err);
+          sourcePixels = null;
+        }
+      }
+
+      // -----------------------------------------------------------------------
+      // 5. LOCAL IMAGE UPLOAD (FileReader, normalized to 1200px max edge)
+      // -----------------------------------------------------------------------
+      function handleImageFile(file) {
+        if (!file || !file.type.startsWith('image/')) {
+          showToast('Please drop a valid image file (PNG, JPG, WEBP).');
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = function (ev) {
+          const img = new Image();
+          img.onload = function () {
+            const maxEdge = 1200;
+            let tw = img.naturalWidth || img.width;
+            let th = img.naturalHeight || img.height;
+            if (tw > maxEdge || th > maxEdge) {
+              const ratio = Math.min(maxEdge / tw, maxEdge / th);
+              tw = Math.max(1, Math.round(tw * ratio));
+              th = Math.max(1, Math.round(th * ratio));
+            }
+            sourceCanvas.width = tw;
+            sourceCanvas.height = th;
+            sourceCtx.clearRect(0, 0, tw, th);
+            sourceCtx.drawImage(img, 0, 0, tw, th);
+            cacheSourcePixels();
+
+            // Fresh scan on uploaded image
+            scanCutouts(true);
+            runAnimatedScan();
+            showToast(`Loaded ${tw}×${th} image`);
+          };
+          img.onerror = function () {
+            showToast('Could not decode image file.');
+          };
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+      }
+
+      // -----------------------------------------------------------------------
+      // 6. TOKENIZER (Handles both spaced & glued "[]")
+      // -----------------------------------------------------------------------
+      function parseTextTokens(rawText) {
+        const tokens = [];
+        // Split around [] while keeping [] as explicit tokens
+        const parts = rawText.split(/(\[\])/g);
+        let slotCounter = 0;
+
+        for (let i = 0; i < parts.length; i++) {
+          const part = parts[i];
+          if (!part) continue;
+
+          if (part === '[]') {
+            tokens.push({ type: 'slot', slotIndex: slotCounter++ });
+          } else {
+            // Split words by whitespace while preserving punctuation attached to words
+            const words = part.trim().split(/\s+/).filter(Boolean);
+            for (let w = 0; w < words.length; w++) {
+              tokens.push({ type: 'word', text: words[w] });
+            }
+          }
+        }
+        return { tokens, slotCount: slotCounter };
+      }
+
+      // -----------------------------------------------------------------------
+      // 7. SALIENCY ANALYZER (Strided pixel sampling)
+      // -----------------------------------------------------------------------
+      function analyzeRegion(x, y, w, h) {
+        if (!sourcePixels || w <= 0 || h <= 0) {
+          return { variance: 0, satDelta: 0, contrast: 0, saliency: 0 };
+        }
+
+        const x0 = Math.max(0, Math.floor(x));
+        const y0 = Math.max(0, Math.floor(y));
+        const x1 = Math.min(sourceW - 1, Math.floor(x + w));
+        const y1 = Math.min(sourceH - 1, Math.floor(y + h));
+
+        const stepX = Math.max(2, Math.floor((x1 - x0) / 14));
+        const stepY = Math.max(2, Math.floor((y1 - y0) / 14));
+
+        let count = 0;
+        let sumLum = 0;
+        let sumLumSq = 0;
+        let sumSat = 0;
+        let sumEdge = 0;
+        let prevLum = -1;
+
+        for (let py = y0; py <= y1; py += stepY) {
+          prevLum = -1;
+          for (let px = x0; px <= x1; px += stepX) {
+            const idx = (py * sourceW + px) * 4;
+            const r = sourcePixels[idx];
+            const g = sourcePixels[idx + 1];
+            const b = sourcePixels[idx + 2];
+
+            const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+            const maxC = r > g ? (r > b ? r : b) : (g > b ? g : b);
+            const minC = r < g ? (r < b ? r : b) : (g < b ? g : b);
+            const sat = maxC - minC;
+
+            sumLum += lum;
+            sumLumSq += lum * lum;
+            sumSat += sat;
+
+            if (prevLum >= 0) {
+              sumEdge += Math.abs(lum - prevLum);
+            }
+            prevLum = lum;
+            count++;
+          }
+        }
+
+        if (count === 0) {
+          return { variance: 0, satDelta: 0, contrast: 0, saliency: 0 };
+        }
+
+        const meanLum = sumLum / count;
+        const variance = Math.sqrt(Math.max(0, sumLumSq / count - meanLum * meanLum)) / 128; // ~0..1
+        const satDelta = (sumSat / count) / 255; // 0..1
+        const contrast = (sumEdge / count) / 128; // ~0..1
+
+        // Combined saliency prioritizing color pops + luminance variance + edges
+        const saliency = Math.min(1, variance * 0.45 + satDelta * 0.42 + contrast * 0.35);
+        return { variance, satDelta, contrast, saliency };
+      }
+
+      // -----------------------------------------------------------------------
+      // 8. COVER-FIT MAPPING & SALIENCY-GUIDED CUTOUT SCANNER
+      // -----------------------------------------------------------------------
+      function updateCoverTransform() {
+        const dims = ASPECT_MAP[state.aspectRatio];
+        const W = dims.w;
+        const H = dims.h;
+        const splitY = Math.round(H * state.splitRatio);
+        const destW = W;
+        const destH = H - splitY;
+
+        const srcAspect = sourceW / Math.max(1, sourceH);
+        const destAspect = destW / Math.max(1, destH);
+
+        let cropW = sourceW;
+        let cropH = sourceH;
+        let cropX = 0;
+        let cropY = 0;
+
+        if (srcAspect > destAspect) {
+          cropW = sourceH * destAspect;
+          cropX = (sourceW - cropW) * 0.5;
+        } else {
+          cropH = sourceW / destAspect;
+          cropY = (sourceH - cropH) * 0.5;
+        }
+
+        coverTransform = {
+          cropX,
+          cropY,
+          cropW,
+          cropH,
+          destX: 0,
+          destY: splitY,
+          destW,
+          destH,
+        };
+      }
+
+      function posterRectToSourceRect(rx, ry, rw, rh) {
+        const ct = coverTransform;
+        const scaleX = ct.cropW / ct.destW;
+        const scaleY = ct.cropH / ct.destH;
+        return {
+          sx: ct.cropX + (rx - ct.destX) * scaleX,
+          sy: ct.cropY + (ry - ct.destY) * scaleY,
+          sw: rw * scaleX,
+          sh: rh * scaleY,
+        };
+      }
+
+      function scanCutouts(forceResetManual = false) {
+        const { slotCount } = parseTextTokens(state.text);
+        updateCoverTransform();
+
+        const ct = coverTransform;
+        const rng = createRNG(state.seed);
+        const pad = state.minPadding;
+        const edgeMargin = 16;
+
+        // Preserve manually dragged cutouts if requested and count matches
+        const existingManual = new Map();
+        if (!forceResetManual) {
+          state.cutouts.forEach((c, idx) => {
+            if (c.manual) existingManual.set(idx, c);
+          });
+        }
+
+        const placed = [];
+
+        // Base box size scaled to bottom half dimensions
+        const baseDim = Math.min(ct.destW, ct.destH) * 0.135 * state.cutoutSize;
+
+        for (let i = 0; i < slotCount; i++) {
+          if (existingManual.has(i)) {
+            const m = existingManual.get(i);
+            // Clamp into current bottom bounds in case splitRatio changed
+            const rx = Math.max(ct.destX + 6, Math.min(ct.destX + ct.destW - m.rw - 6, m.rx));
+            const ry = Math.max(ct.destY + 6, Math.min(ct.destY + ct.destH - m.rh - 6, m.ry));
+            const src = posterRectToSourceRect(rx, ry, m.rw, m.rh);
+            placed.push({
+              ...m,
+              id: i,
+              rx,
+              ry,
+              ...src,
+            });
+            continue;
+          }
+
+          // Editorial varied aspect ratios (wide, square, tall) controlled by aspectVariance
+          const v = state.aspectVariance;
+          let aspect = 1.0;
+          const roll = rng();
+          if (roll < 0.42) {
+            // Wide horizontal crop
+            aspect = 1.0 + (0.35 + rng() * 0.55) * v;
+          } else if (roll < 0.72) {
+            // Tall portrait crop
+            aspect = 1.0 / (1.0 + (0.28 + rng() * 0.48) * v);
+          } else {
+            // Near-square crop
+            aspect = 0.92 + rng() * 0.24;
+          }
+
+          const sizeJitter = 0.84 + rng() * 0.34;
+          const rw = Math.round(Math.max(32, Math.min(ct.destW * 0.28, baseDim * Math.sqrt(aspect) * sizeJitter)));
+          const rh = Math.round(Math.max(32, Math.min(ct.destH * 0.32, (baseDim / Math.sqrt(aspect)) * sizeJitter)));
+
+          // Evaluate candidate non-overlapping boxes across bottom half
+          let bestCandidate = null;
+          let bestScore = -Infinity;
+          const candidateTries = 34;
+
+          for (let t = 0; t < candidateTries; t++) {
+            const rx = Math.round(ct.destX + edgeMargin + rng() * Math.max(1, ct.destW - rw - edgeMargin * 2));
+            const ry = Math.round(ct.destY + edgeMargin + rng() * Math.max(1, ct.destH - rh - edgeMargin * 2));
+
+            // Check non-overlap against already placed cutouts
+            let overlaps = false;
+            for (let p = 0; p < placed.length; p++) {
+              const b = placed[p];
+              if (
+                rx < b.rx + b.rw + pad &&
+                rx + rw + pad > b.rx &&
+                ry < b.ry + b.rh + pad &&
+                ry + rh + pad > b.ry
+              ) {
+                overlaps = true;
+                break;
+              }
+            }
+            if (overlaps && t < candidateTries - 6) continue;
+
+            const src = posterRectToSourceRect(rx, ry, rw, rh);
+            const metrics = analyzeRegion(src.sx, src.sy, src.sw, src.sh);
+
+            // Blend saliency score with stochastic spread
+            const score =
+              metrics.saliency * state.saliencyBias +
+              rng() * (1 - state.saliencyBias * 0.75) -
+              (overlaps ? 0.65 : 0);
+
+            if (score > bestScore) {
+              bestScore = score;
+              bestCandidate = {
+                id: i,
+                rx,
+                ry,
+                rw,
+                rh,
+                ...src,
+                saliency: metrics.saliency,
+                manual: false,
+              };
+            }
+          }
+
+          if (bestCandidate) {
+            placed.push(bestCandidate);
+          }
+        }
+
+        state.cutouts = placed;
+        updateHUD();
+      }
+
+      // -----------------------------------------------------------------------
+      // 9. MAIN POSTER RENDERER (Top Inline Bracket Typography + Bottom Excised Photo)
+      // -----------------------------------------------------------------------
+      function getEffectiveInkColor() {
+        if (state.inkMode === 'dark') return '#18181b';
+        if (state.inkMode === 'light') return '#fafafa';
+        // Auto contrast based on paper color luminance
+        const hex = state.paperColor.replace('#', '');
+        const r = parseInt(hex.substring(0, 2), 16);
+        const g = parseInt(hex.substring(2, 4), 16);
+        const b = parseInt(hex.substring(4, 6), 16);
+        const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+        return lum > 140 ? '#18181b' : '#fafafa';
+      }
+
+      function drawRoundedRectPath(ctx, x, y, w, h, r) {
+        const radius = Math.min(r, w * 0.5, h * 0.5);
+        ctx.beginPath();
+        ctx.moveTo(x + radius, y);
+        ctx.lineTo(x + w - radius, y);
+        ctx.quadraticCurveTo(x + w, y, x + w, y + radius);
+        ctx.lineTo(x + w, y + h - radius);
+        ctx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+        ctx.lineTo(x + radius, y + h);
+        ctx.quadraticCurveTo(x, y + h, x, y + h - radius);
+        ctx.lineTo(x, y + radius);
+        ctx.quadraticCurveTo(x, y, x + radius, y);
+        ctx.closePath();
+      }
+
+      function renderPoster() {
+        const t0 = performance.now();
+        const dims = ASPECT_MAP[state.aspectRatio];
+        const W = dims.w;
+        const H = dims.h;
+
+        if (mainCanvas.width !== W || mainCanvas.height !== H) {
+          mainCanvas.width = W;
+          mainCanvas.height = H;
+          scanCanvas.width = W;
+          scanCanvas.height = H;
+        }
+
+        updateCoverTransform();
+        const ct = coverTransform;
+        const splitY = ct.destY;
+
+        // 1. TOP HALF: Editorial Matte Paper Background
+        mainCtx.fillStyle = state.paperColor;
+        mainCtx.fillRect(0, 0, W, splitY);
+
+        // 2. BOTTOM HALF: Source Photograph (Cover-fit)
+        mainCtx.save();
+        mainCtx.beginPath();
+        mainCtx.rect(ct.destX, ct.destY, ct.destW, ct.destH);
+        mainCtx.clip();
+
+        mainCtx.drawImage(
+          sourceCanvas,
+          ct.cropX,
+          ct.cropY,
+          ct.cropW,
+          ct.cropH,
+          ct.destX,
+          ct.destY,
+          ct.destW,
+          ct.destH
+        );
+
+        // 3. EXCISE CUTOUTS FROM BOTTOM HALF (unless holding Original)
+        if (!state.showOriginal) {
+          for (let i = 0; i < state.cutouts.length; i++) {
+            const c = state.cutouts[i];
+            const isHovered = dragState.hoverIndex === i || dragState.cutoutIndex === i;
+
+            if (state.voidStyle === 'match') {
+              mainCtx.fillStyle = state.paperColor;
+              mainCtx.fillRect(c.rx, c.ry, c.rw, c.rh);
+            } else if (state.voidStyle === 'dark') {
+              mainCtx.fillStyle = '#09090b';
+              mainCtx.fillRect(c.rx, c.ry, c.rw, c.rh);
+            } else if (state.voidStyle === 'outline') {
+              mainCtx.fillStyle = 'rgba(244, 244, 240, 0.88)';
+              mainCtx.fillRect(c.rx, c.ry, c.rw, c.rh);
+              mainCtx.strokeStyle = '#18181b';
+              mainCtx.lineWidth = 1.5;
+              mainCtx.strokeRect(c.rx + 0.75, c.ry + 0.75, c.rw - 1.5, c.rh - 1.5);
+            }
+
+            // Optional CV Index Tags on excised voids
+            if (state.showIndexTags) {
+              const idxLabel = String(i + 1).padStart(2, '0');
+              mainCtx.strokeStyle = '#38bdf8';
+              mainCtx.lineWidth = 1;
+              mainCtx.strokeRect(c.rx + 0.5, c.ry + 0.5, c.rw - 1, c.rh - 1);
+
+              // Corner crosshair tick
+              mainCtx.fillStyle = '#09090b';
+              mainCtx.fillRect(c.rx, c.ry, 26, 15);
+              mainCtx.fillStyle = '#38bdf8';
+              mainCtx.font = '600 10px "JetBrains Mono", monospace';
+              mainCtx.textAlign = 'left';
+              mainCtx.textBaseline = 'top';
+              mainCtx.fillText(idxLabel, c.rx + 5, c.ry + 3);
+            }
+
+            // Interactive hover/drag feedback ring
+            if (isHovered) {
+              mainCtx.save();
+              mainCtx.strokeStyle = '#38bdf8';
+              mainCtx.lineWidth = 2;
+              mainCtx.setLineDash([5, 3]);
+              mainCtx.strokeRect(c.rx - 1, c.ry - 1, c.rw + 2, c.rh + 2);
+              mainCtx.restore();
+            }
+          }
+        }
+        mainCtx.restore();
+
+        // 4. TOP HALF: INLINE BRACKET CUTOUT TYPOGRAPHY
+        renderInlineTypography(W, splitY);
+
+        const elapsed = performance.now() - t0;
+        document.getElementById('footerRenderMs').textContent = `${elapsed.toFixed(1)}ms`;
+        document.getElementById('footerSeed').textContent = String(state.seed);
+      }
+
+      function renderInlineTypography(W, splitY) {
+        const { tokens } = parseTextTokens(state.text);
+        if (tokens.length === 0) return;
+
+        const inkColor = getEffectiveInkColor();
+        const fontSize = state.fontSize;
+        const lineHeightPx = fontSize * state.lineHeight;
+        const padX = W * state.marginX;
+        const maxLineW = W - padX * 2;
+        const spaceW = fontSize * 0.28;
+        const bracketPad = state.bracketSpacing;
+
+        mainCtx.save();
+        mainCtx.font = `400 ${fontSize}px "Inter", system-ui, sans-serif`;
+        mainCtx.textBaseline = 'middle';
+        mainCtx.textAlign = 'left';
+
+        const openBracketW = mainCtx.measureText('[').width;
+        const closeBracketW = mainCtx.measureText(']').width;
+
+        // Measure every token so we can wrap cleanly into centered lines
+        const measured = tokens.map((tok) => {
+          if (tok.type === 'word') {
+            return {
+              ...tok,
+              width: mainCtx.measureText(tok.text).width,
+            };
+          } else {
+            const cutout = state.cutouts[tok.slotIndex];
+            const imgH = fontSize * state.cutoutScale;
+            let imgW = imgH * 1.25;
+            if (cutout && cutout.rh > 0) {
+              const aspect = cutout.rw / cutout.rh;
+              // Clamp inline visual aspect ratio so it reads nicely inside text
+              const clampedAspect = Math.max(0.55, Math.min(2.1, aspect));
+              imgW = imgH * clampedAspect;
+            }
+            const totalW = openBracketW + bracketPad + imgW + bracketPad + closeBracketW;
+            return {
+              ...tok,
+              imgW,
+              imgH,
+              width: totalW,
+            };
+          }
+        });
+
+        // Wrap into lines
+        const lines = [];
+        let currentLine = [];
+        let currentW = 0;
+
+        for (let i = 0; i < measured.length; i++) {
+          const item = measured[i];
+          const gap = currentLine.length > 0 ? spaceW : 0;
+
+          if (currentLine.length > 0 && currentW + gap + item.width > maxLineW) {
+            lines.push({ items: currentLine, width: currentW });
+            currentLine = [item];
+            currentW = item.width;
+          } else {
+            currentLine.push(item);
+            currentW += gap + item.width;
+          }
+        }
+        if (currentLine.length > 0) {
+          lines.push({ items: currentLine, width: currentW });
+        }
+
+        // Vertically center the text block within the top half
+        const totalBlockH = (lines.length - 1) * lineHeightPx;
+        const startY = splitY * 0.5 - totalBlockH * 0.5;
+
+        // Draw each line
+        for (let l = 0; l < lines.length; l++) {
+          const line = lines[l];
+          let cursorX = (W - line.width) * 0.5;
+          const centerY = startY + l * lineHeightPx;
+
+          for (let k = 0; k < line.items.length; k++) {
+            const item = line.items[k];
+            if (k > 0) cursorX += spaceW;
+
+            if (item.type === 'word') {
+              mainCtx.fillStyle = inkColor;
+              mainCtx.font = `400 ${fontSize}px "Inter", system-ui, sans-serif`;
+              mainCtx.fillText(item.text, cursorX, centerY);
+              cursorX += item.width;
+            } else {
+              // Draw opening bracket "["
+              mainCtx.fillStyle = inkColor;
+              mainCtx.font = `400 ${fontSize}px "Inter", system-ui, sans-serif`;
+              mainCtx.fillText('[', cursorX, centerY);
+
+              const imgX = cursorX + openBracketW + bracketPad;
+              const imgY = centerY - item.imgH * 0.5;
+              const cutout = state.cutouts[item.slotIndex];
+
+              // Draw cropped image with rounded corners
+              if (cutout) {
+                mainCtx.save();
+                drawRoundedRectPath(mainCtx, imgX, imgY, item.imgW, item.imgH, state.cornerRadius);
+                mainCtx.clip();
+                mainCtx.drawImage(
+                  sourceCanvas,
+                  cutout.sx,
+                  cutout.sy,
+                  cutout.sw,
+                  cutout.sh,
+                  imgX,
+                  imgY,
+                  item.imgW,
+                  item.imgH
+                );
+                mainCtx.restore();
+
+                // Subtle hairline border around inline cutout for crisp separation
+                mainCtx.save();
+                drawRoundedRectPath(mainCtx, imgX, imgY, item.imgW, item.imgH, state.cornerRadius);
+                mainCtx.strokeStyle =
+                  inkColor === '#fafafa' ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.14)';
+                mainCtx.lineWidth = 1;
+                mainCtx.stroke();
+                mainCtx.restore();
+
+                // Optional CV index superscript
+                if (state.showIndexTags) {
+                  mainCtx.save();
+                  mainCtx.font = '600 9px "JetBrains Mono", monospace';
+                  mainCtx.fillStyle = '#0284c7';
+                  mainCtx.textAlign = 'center';
+                  mainCtx.textBaseline = 'bottom';
+                  mainCtx.fillText(
+                    String(item.slotIndex + 1).padStart(2, '0'),
+                    imgX + item.imgW * 0.5,
+                    imgY - 3
+                  );
+                  mainCtx.restore();
+                }
+              }
+
+              // Draw closing bracket "]"
+              const closeX = imgX + item.imgW + bracketPad;
+              mainCtx.fillStyle = inkColor;
+              mainCtx.font = `400 ${fontSize}px "Inter", system-ui, sans-serif`;
+              mainCtx.textAlign = 'left';
+              mainCtx.textBaseline = 'middle';
+              mainCtx.fillText(']', closeX, centerY);
+
+              cursorX += item.width;
+            }
+          }
+        }
+
+        mainCtx.restore();
+      }
+
+      // -----------------------------------------------------------------------
+      // 10. ANIMATED COMPUTER-VISION SCAN OVERLAY (~950ms)
+      // -----------------------------------------------------------------------
+      function runAnimatedScan() {
+        if (scanAnimId) {
+          cancelAnimationFrame(scanAnimId);
+          scanAnimId = null;
+        }
+
+        state.isScanning = true;
+        updateHUD();
+
+        const duration = 950;
+        const startTime = performance.now();
+        const W = scanCanvas.width;
+        const H = scanCanvas.height;
+        const ct = coverTransform;
+
+        // Temporarily show un-excised photo during first half of sweep for dramatic lock-on
+        const prevOriginal = state.showOriginal;
+        state.showOriginal = true;
+        renderPoster();
+
+        function frame(now) {
+          const t = Math.min(1, (now - startTime) / duration);
+          // Smooth ease-in-out
+          const eased = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+
+          // Reveal excised holes once laser passes 78%
+          if (t >= 0.78 && state.showOriginal !== prevOriginal) {
+            state.showOriginal = prevOriginal;
+            renderPoster();
+          }
+
+          scanCtx.clearRect(0, 0, W, H);
+
+          // Laser sweeps across the bottom photo region
+          const beamY = ct.destY + eased * ct.destH;
+
+          // Trailing cyan scan gradient
+          const trailH = 90;
+          const grad = scanCtx.createLinearGradient(0, beamY - trailH, 0, beamY);
+          grad.addColorStop(0, 'rgba(56, 189, 248, 0)');
+          grad.addColorStop(1, 'rgba(56, 189, 248, 0.28)');
+          scanCtx.fillStyle = grad;
+          scanCtx.fillRect(0, Math.max(ct.destY, beamY - trailH), W, Math.min(trailH, beamY - ct.destY));
+
+          // Glowing cyan laser line
+          scanCtx.save();
+          scanCtx.strokeStyle = '#38bdf8';
+          scanCtx.lineWidth = 2.5;
+          scanCtx.shadowColor = '#38bdf8';
+          scanCtx.shadowBlur = 14;
+          scanCtx.beginPath();
+          scanCtx.moveTo(0, beamY);
+          scanCtx.lineTo(W, beamY);
+          scanCtx.stroke();
+          scanCtx.restore();
+
+          // Lock-on bounding boxes for cutouts passed by the beam
+          for (let i = 0; i < state.cutouts.length; i++) {
+            const c = state.cutouts[i];
+            if (beamY >= c.ry) {
+              const lockAlpha = Math.min(1, (beamY - c.ry) / 40) * (1 - Math.max(0, (t - 0.82) / 0.18));
+              if (lockAlpha <= 0) continue;
+
+              scanCtx.save();
+              scanCtx.globalAlpha = lockAlpha;
+              scanCtx.strokeStyle = '#38bdf8';
+              scanCtx.lineWidth = 1.5;
+
+              // Corner target brackets
+              const cl = Math.min(12, c.rw * 0.25, c.rh * 0.25);
+              scanCtx.beginPath();
+              // TL
+              scanCtx.moveTo(c.rx, c.ry + cl);
+              scanCtx.lineTo(c.rx, c.ry);
+              scanCtx.lineTo(c.rx + cl, c.ry);
+              // TR
+              scanCtx.moveTo(c.rx + c.rw - cl, c.ry);
+              scanCtx.lineTo(c.rx + c.rw, c.ry);
+              scanCtx.lineTo(c.rx + c.rw, c.ry + cl);
+              // BR
+              scanCtx.moveTo(c.rx + c.rw, c.ry + c.rh - cl);
+              scanCtx.lineTo(c.rx + c.rw, c.ry + c.rh);
+              scanCtx.lineTo(c.rx + c.rw - cl, c.ry + c.rh);
+              // BL
+              scanCtx.moveTo(c.rx + cl, c.ry + c.rh);
+              scanCtx.lineTo(c.rx, c.ry + c.rh);
+              scanCtx.lineTo(c.rx, c.ry + c.rh - cl);
+              scanCtx.stroke();
+
+              // Center crosshair
+              const cx = c.rx + c.rw * 0.5;
+              const cy = c.ry + c.rh * 0.5;
+              scanCtx.beginPath();
+              scanCtx.moveTo(cx - 5, cy);
+              scanCtx.lineTo(cx + 5, cy);
+              scanCtx.moveTo(cx, cy - 5);
+              scanCtx.lineTo(cx, cy + 5);
+              scanCtx.stroke();
+
+              // Telemetry tag
+              scanCtx.fillStyle = 'rgba(9, 9, 11, 0.85)';
+              scanCtx.fillRect(c.rx, c.ry - 16, 74, 14);
+              scanCtx.fillStyle = '#38bdf8';
+              scanCtx.font = '600 9px "JetBrains Mono", monospace';
+              scanCtx.fillText(
+                `[${String(i + 1).padStart(2, '0')}] S:${c.saliency.toFixed(2)}`,
+                c.rx + 4,
+                c.ry - 6
+              );
+              scanCtx.restore();
+            }
+          }
+
+          if (t < 1) {
+            scanAnimId = requestAnimationFrame(frame);
+          } else {
+            scanCtx.clearRect(0, 0, W, H);
+            state.showOriginal = prevOriginal;
+            state.isScanning = false;
+            renderPoster();
+            updateHUD();
+            scanAnimId = null;
+          }
+        }
+
+        scanAnimId = requestAnimationFrame(frame);
+      }
+
+      // -----------------------------------------------------------------------
+      // 11. INTERACTIVE DIRECT MANIPULATION (Drag excised cutouts on canvas)
+      // -----------------------------------------------------------------------
+      function getCanvasPoint(evt) {
+        const rect = mainCanvas.getBoundingClientRect();
+        const scaleX = mainCanvas.width / rect.width;
+        const scaleY = mainCanvas.height / rect.height;
+        return {
+          x: (evt.clientX - rect.left) * scaleX,
+          y: (evt.clientY - rect.top) * scaleY,
+        };
+      }
+
+      function hitTestCutout(px, py) {
+        for (let i = state.cutouts.length - 1; i >= 0; i--) {
+          const c = state.cutouts[i];
+          if (px >= c.rx && px <= c.rx + c.rw && py >= c.ry && py <= c.ry + c.rh) {
+            return i;
+          }
+        }
+        return -1;
+      }
+
+      mainCanvas.addEventListener('pointerdown', (e) => {
+        if (state.isScanning) return;
+        const pt = getCanvasPoint(e);
+        const idx = hitTestCutout(pt.x, pt.y);
+        if (idx !== -1) {
+          const c = state.cutouts[idx];
+          dragState.active = true;
+          dragState.cutoutIndex = idx;
+          dragState.offsetX = pt.x - c.rx;
+          dragState.offsetY = pt.y - c.ry;
+          mainCanvas.setPointerCapture(e.pointerId);
+          mainCanvas.style.cursor = 'grabbing';
+          renderPoster();
+        }
+      });
+
+      mainCanvas.addEventListener('pointermove', (e) => {
+        const pt = getCanvasPoint(e);
+        if (dragState.active && dragState.cutoutIndex !== -1) {
+          const c = state.cutouts[dragState.cutoutIndex];
+          const ct = coverTransform;
+          const newRx = Math.max(ct.destX + 2, Math.min(ct.destX + ct.destW - c.rw - 2, pt.x - dragState.offsetX));
+          const newRy = Math.max(ct.destY + 2, Math.min(ct.destY + ct.destH - c.rh - 2, pt.y - dragState.offsetY));
+
+          c.rx = Math.round(newRx);
+          c.ry = Math.round(newRy);
+          const src = posterRectToSourceRect(c.rx, c.ry, c.rw, c.rh);
+          c.sx = src.sx;
+          c.sy = src.sy;
+          c.sw = src.sw;
+          c.sh = src.sh;
+          c.manual = true;
+          renderPoster();
+        } else {
+          const hover = hitTestCutout(pt.x, pt.y);
+          if (hover !== dragState.hoverIndex) {
+            dragState.hoverIndex = hover;
+            mainCanvas.style.cursor = hover !== -1 ? 'grab' : 'default';
+            renderPoster();
+          }
+        }
+      });
+
+      function endDrag(e) {
+        if (dragState.active) {
+          dragState.active = false;
+          dragState.cutoutIndex = -1;
+          mainCanvas.style.cursor = dragState.hoverIndex !== -1 ? 'grab' : 'default';
+          if (e && e.pointerId !== undefined) {
+            try { mainCanvas.releasePointerCapture(e.pointerId); } catch (_) {}
+          }
+          renderPoster();
+        }
+      }
+
+      mainCanvas.addEventListener('pointerup', endDrag);
+      mainCanvas.addEventListener('pointercancel', endDrag);
+      mainCanvas.addEventListener('pointerleave', () => {
+        if (!dragState.active && dragState.hoverIndex !== -1) {
+          dragState.hoverIndex = -1;
+          mainCanvas.style.cursor = 'default';
+          renderPoster();
+        }
+      });
+
+      // -----------------------------------------------------------------------
+      // 12. HUD, TOAST & UI SYNC HELPERS
+      // -----------------------------------------------------------------------
+      function updateHUD() {
+        const dims = ASPECT_MAP[state.aspectRatio];
+        const { slotCount } = parseTextTokens(state.text);
+
+        document.getElementById('hudSlots').textContent = String(slotCount);
+        document.getElementById('tokenCountBadge').textContent = `${slotCount} slot${slotCount === 1 ? '' : 's'}`;
+        document.getElementById('hudRes').textContent = `${dims.w}×${dims.h}`;
+
+        const dot = document.getElementById('hudStatusDot');
+        const txt = document.getElementById('hudStatusText');
+        if (state.isScanning) {
+          dot.className = 'w-2 h-2 rounded-full bg-studio-cyan pulse-cyan';
+          txt.textContent = 'SCANNING OBJECT...';
+          txt.className = 'text-studio-cyan tracking-wide';
+        } else if (state.showOriginal) {
+          dot.className = 'w-2 h-2 rounded-full bg-amber-400';
+          txt.textContent = 'ORIGINAL PREVIEW';
+          txt.className = 'text-amber-300 tracking-wide';
+        } else {
+          dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+          txt.textContent = 'READY';
+          txt.className = 'text-studio-text tracking-wide';
+        }
+      }
+
+      function showToast(msg) {
+        const box = document.getElementById('toastBox');
+        box.textContent = msg;
+        box.classList.remove('opacity-0');
+        box.classList.add('opacity-100');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          box.classList.remove('opacity-100');
+          box.classList.add('opacity-0');
+        }, 2200);
+      }
+
+      function syncControlsFromState() {
+        document.getElementById('textInput').value = state.text;
+
+        document.getElementById('slFontSize').value = state.fontSize;
+        document.getElementById('valFontSize').textContent = `${state.fontSize}px`;
+
+        document.getElementById('slLineHeight').value = state.lineHeight;
+        document.getElementById('valLineHeight').textContent = `${state.lineHeight.toFixed(2)}×`;
+
+        document.getElementById('slCutoutScale').value = state.cutoutScale;
+        document.getElementById('valCutoutScale').textContent = `${state.cutoutScale.toFixed(2)}×`;
+
+        document.getElementById('slBracketSpacing').value = state.bracketSpacing;
+        document.getElementById('valBracketSpacing').textContent = `${state.bracketSpacing}px`;
+
+        document.getElementById('slCornerRadius').value = state.cornerRadius;
+        document.getElementById('valCornerRadius').textContent = `${state.cornerRadius}px`;
+
+        document.getElementById('valPaperColor').textContent = state.paperColor;
+        document.querySelectorAll('.paper-swatch').forEach((btn) => {
+          const active = btn.dataset.paper === state.paperColor;
+          btn.classList.toggle('border-studio-cyan', active);
+          btn.classList.toggle('border-2', active);
+          btn.classList.toggle('border-studio-border', !active);
+          btn.classList.toggle('border', !active);
+        });
+
+        document.querySelectorAll('.ink-btn').forEach((btn) => {
+          const active = btn.dataset.ink === state.inkMode;
+          btn.classList.toggle('border-studio-cyan', active);
+          btn.classList.toggle('text-studio-text', active);
+          btn.classList.toggle('border-studio-border', !active);
+          btn.classList.toggle('text-studio-muted', !active);
+        });
+
+        document.getElementById('slSaliencyBias').value = Math.round(state.saliencyBias * 100);
+        document.getElementById('valSaliencyBias').textContent = `${Math.round(state.saliencyBias * 100)}%`;
+
+        document.getElementById('slCutoutSize').value = state.cutoutSize;
+        document.getElementById('valCutoutSize').textContent = `${state.cutoutSize.toFixed(2)}×`;
+
+        document.getElementById('slAspectVariance').value = Math.round(state.aspectVariance * 100);
+        document.getElementById('valAspectVariance').textContent = `${Math.round(state.aspectVariance * 100)}%`;
+
+        document.getElementById('slMinPadding').value = state.minPadding;
+        document.getElementById('valMinPadding').textContent = `${state.minPadding}px`;
+
+        document.querySelectorAll('.void-btn').forEach((btn) => {
+          const active = btn.dataset.void === state.voidStyle;
+          btn.classList.toggle('border-studio-cyan', active);
+          btn.classList.toggle('text-studio-text', active);
+          btn.classList.toggle('border-studio-border', !active);
+          btn.classList.toggle('text-studio-muted', !active);
+        });
+
+        document.getElementById('chkIndexTags').checked = state.showIndexTags;
+
+        document.querySelectorAll('.ratio-btn').forEach((btn) => {
+          const active = btn.dataset.ratio === state.aspectRatio;
+          btn.classList.toggle('border-studio-cyan', active);
+          btn.classList.toggle('text-studio-text', active);
+          btn.classList.toggle('border-studio-border', !active);
+          btn.classList.toggle('text-studio-muted', !active);
+        });
+
+        const pct = Math.round(state.splitRatio * 100);
+        document.getElementById('slSplitRatio').value = pct;
+        document.getElementById('valSplitRatio').textContent = `${pct}% / ${100 - pct}%`;
+
+        const mx = Math.round(state.marginX * 100);
+        document.getElementById('slMarginX').value = mx;
+        document.getElementById('valMarginX').textContent = `${mx}%`;
+
+        document.querySelectorAll('.preset-btn').forEach((btn) => {
+          const active = btn.dataset.preset === state.activePreset;
+          btn.classList.toggle('border-studio-cyan/70', active);
+          btn.classList.toggle('border-studio-border', !active);
+        });
+      }
+
+      // -----------------------------------------------------------------------
+      // 13. EVENT BINDINGS
+      // -----------------------------------------------------------------------
+      function bindEvents() {
+        // Header actions
+        const fileInput = document.getElementById('fileInput');
+        document.getElementById('btnUpload').addEventListener('click', () => fileInput.click());
+        fileInput.addEventListener('change', (e) => {
+          if (e.target.files && e.target.files[0]) {
+            handleImageFile(e.target.files[0]);
+            e.target.value = '';
+          }
+        });
+
+        document.getElementById('btnScan').addEventListener('click', () => {
+          scanCutouts(false);
+          runAnimatedScan();
+        });
+
+        document.getElementById('btnSeed').addEventListener('click', () => {
+          state.seed = Math.floor(100000 + Math.random() * 899999);
+          scanCutouts(true);
+          renderPoster();
+        });
+
+        // Hold-to-compare Original
+        const btnCompare = document.getElementById('btnCompare');
+        const showOrig = () => {
+          state.showOriginal = true;
+          updateHUD();
+          renderPoster();
+        };
+        const hideOrig = () => {
+          if (state.showOriginal) {
+            state.showOriginal = false;
+            updateHUD();
+            renderPoster();
+          }
+        };
+        btnCompare.addEventListener('pointerdown', showOrig);
+        btnCompare.addEventListener('pointerup', hideOrig);
+        btnCompare.addEventListener('pointerleave', hideOrig);
+        btnCompare.addEventListener('pointercancel', hideOrig);
+
+        // Export PNG
+        document.getElementById('btnExport').addEventListener('click', () => {
+          try {
+            const link = document.createElement('a');
+            link.download = `FRGMNT-${state.seed}.png`;
+            link.href = mainCanvas.toDataURL('image/png');
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            showToast(`Downloaded FRGMNT-${state.seed}.png`);
+          } catch (err) {
+            console.error(err);
+            showToast('Export failed.');
+          }
+        });
+
+        // Drag-and-drop file onto viewport
+        const stage = document.getElementById('viewportStage');
+        const dropOverlay = document.getElementById('dropOverlay');
+        let dragCounter = 0;
+
+        stage.addEventListener('dragenter', (e) => {
+          e.preventDefault();
+          dragCounter++;
+          dropOverlay.classList.remove('hidden');
+        });
+        stage.addEventListener('dragover', (e) => {
+          e.preventDefault();
+        });
+        stage.addEventListener('dragleave', (e) => {
+          e.preventDefault();
+          dragCounter = Math.max(0, dragCounter - 1);
+          if (dragCounter === 0) dropOverlay.classList.add('hidden');
+        });
+        stage.addEventListener('drop', (e) => {
+          e.preventDefault();
+          dragCounter = 0;
+          dropOverlay.classList.add('hidden');
+          if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) {
+            handleImageFile(e.dataTransfer.files[0]);
+          }
+        });
+
+        // Tabs
+        document.querySelectorAll('.tab-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const target = btn.dataset.tab;
+            document.querySelectorAll('.tab-btn').forEach((b) => {
+              const active = b.dataset.tab === target;
+              b.classList.toggle('border-studio-cyan', active);
+              b.classList.toggle('text-studio-text', active);
+              b.classList.toggle('bg-studio-panel', active);
+              b.classList.toggle('border-transparent', !active);
+              b.classList.toggle('text-studio-muted', !active);
+            });
+            document.querySelectorAll('.tab-panel').forEach((panel) => {
+              panel.classList.toggle('hidden', panel.id !== `tab-${target}`);
+            });
+          });
+        });
+
+        // Presets
+        document.querySelectorAll('.preset-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const key = btn.dataset.preset;
+            const p = PRESETS[key];
+            if (!p) return;
+            state.activePreset = key;
+            state.paperColor = p.paperColor;
+            state.inkMode = p.inkMode;
+            state.voidStyle = p.voidStyle;
+            state.showIndexTags = p.showIndexTags;
+            state.cornerRadius = p.cornerRadius;
+            state.fontSize = p.fontSize;
+            state.cutoutScale = p.cutoutScale;
+            state.aspectVariance = p.aspectVariance;
+
+            document.getElementById('activePresetLabel').textContent = p.label;
+            syncControlsFromState();
+            scanCutouts(false);
+            renderPoster();
+          });
+        });
+
+        // Typography controls
+        document.getElementById('textInput').addEventListener('input', (e) => {
+          const prevCount = state.cutouts.length;
+          state.text = e.target.value;
+          const { slotCount } = parseTextTokens(state.text);
+          if (slotCount !== prevCount) {
+            scanCutouts(false);
+          } else {
+            updateHUD();
+          }
+          renderPoster();
+        });
+
+        document.getElementById('btnAutoPerWord').addEventListener('click', () => {
+          const cleaned = state.text.replace(/\[\]/g, ' ').trim();
+          if (!cleaned) return;
+          const words = cleaned.split(/\s+/).filter(Boolean);
+          state.text = words.map((w) => `${w} []`).join(' ');
+          document.getElementById('textInput').value = state.text;
+          scanCutouts(false);
+          renderPoster();
+        });
+
+        document.getElementById('btnClearSlots').addEventListener('click', () => {
+          state.text = state.text.replace(/\s*\[\]\s*/g, ' ').replace(/\s+/g, ' ').trim();
+          document.getElementById('textInput').value = state.text;
+          scanCutouts(false);
+          renderPoster();
+        });
+
+        document.getElementById('slFontSize').addEventListener('input', (e) => {
+          state.fontSize = Number(e.target.value);
+          document.getElementById('valFontSize').textContent = `${state.fontSize}px`;
+          renderPoster();
+        });
+
+        document.getElementById('slLineHeight').addEventListener('input', (e) => {
+          state.lineHeight = Number(e.target.value);
+          document.getElementById('valLineHeight').textContent = `${state.lineHeight.toFixed(2)}×`;
+          renderPoster();
+        });
+
+        document.getElementById('slCutoutScale').addEventListener('input', (e) => {
+          state.cutoutScale = Number(e.target.value);
+          document.getElementById('valCutoutScale').textContent = `${state.cutoutScale.toFixed(2)}×`;
+          renderPoster();
+        });
+
+        document.getElementById('slBracketSpacing').addEventListener('input', (e) => {
+          state.bracketSpacing = Number(e.target.value);
+          document.getElementById('valBracketSpacing').textContent = `${state.bracketSpacing}px`;
+          renderPoster();
+        });
+
+        document.getElementById('slCornerRadius').addEventListener('input', (e) => {
+          state.cornerRadius = Number(e.target.value);
+          document.getElementById('valCornerRadius').textContent = `${state.cornerRadius}px`;
+          renderPoster();
+        });
+
+        document.querySelectorAll('.paper-swatch').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.paperColor = btn.dataset.paper;
+            syncControlsFromState();
+            renderPoster();
+          });
+        });
+
+        document.querySelectorAll('.ink-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.inkMode = btn.dataset.ink;
+            syncControlsFromState();
+            renderPoster();
+          });
+        });
+
+        // Cutout Scan controls
+        document.getElementById('slSaliencyBias').addEventListener('input', (e) => {
+          state.saliencyBias = Number(e.target.value) / 100;
+          document.getElementById('valSaliencyBias').textContent = `${e.target.value}%`;
+          scanCutouts(false);
+          renderPoster();
+        });
+
+        document.getElementById('slCutoutSize').addEventListener('input', (e) => {
+          state.cutoutSize = Number(e.target.value);
+          document.getElementById('valCutoutSize').textContent = `${state.cutoutSize.toFixed(2)}×`;
+          scanCutouts(false);
+          renderPoster();
+        });
+
+        document.getElementById('slAspectVariance').addEventListener('input', (e) => {
+          state.aspectVariance = Number(e.target.value) / 100;
+          document.getElementById('valAspectVariance').textContent = `${e.target.value}%`;
+          scanCutouts(false);
+          renderPoster();
+        });
+
+        document.getElementById('slMinPadding').addEventListener('input', (e) => {
+          state.minPadding = Number(e.target.value);
+          document.getElementById('valMinPadding').textContent = `${state.minPadding}px`;
+          scanCutouts(false);
+          renderPoster();
+        });
+
+        document.querySelectorAll('.void-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.voidStyle = btn.dataset.void;
+            syncControlsFromState();
+            renderPoster();
+          });
+        });
+
+        document.getElementById('chkIndexTags').addEventListener('change', (e) => {
+          state.showIndexTags = e.target.checked;
+          renderPoster();
+        });
+
+        document.getElementById('btnResetManual').addEventListener('click', () => {
+          scanCutouts(true);
+          renderPoster();
+          showToast('Reset cutout positions');
+        });
+
+        // Layout controls
+        document.querySelectorAll('.ratio-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.aspectRatio = btn.dataset.ratio;
+            syncControlsFromState();
+            scanCutouts(true);
+            renderPoster();
+          });
+        });
+
+        document.getElementById('slSplitRatio').addEventListener('input', (e) => {
+          const pct = Number(e.target.value);
+          state.splitRatio = pct / 100;
+          document.getElementById('valSplitRatio').textContent = `${pct}% / ${100 - pct}%`;
+          scanCutouts(false);
+          renderPoster();
+        });
+
+        document.getElementById('slMarginX').addEventListener('input', (e) => {
+          const mx = Number(e.target.value);
+          state.marginX = mx / 100;
+          document.getElementById('valMarginX').textContent = `${mx}%`;
+          renderPoster();
+        });
+
+        document.getElementById('btnRestoreDemo').addEventListener('click', () => {
+          generateCrosswalkDemo();
+          scanCutouts(true);
+          runAnimatedScan();
+          showToast('Restored Crosswalk Demo');
+        });
+      }
+
+      // -----------------------------------------------------------------------
+      // 14. BOOTSTRAP
+      // -----------------------------------------------------------------------
+      window.addEventListener('load', () => {
+        generateCrosswalkDemo();
+        syncControlsFromState();
+        bindEvents();
+        scanCutouts(true);
+        renderPoster();
+        // Run brief initial CV scan sweep on load
+        setTimeout(() => runAnimatedScan(), 180);
+      });
+    })();
+  </script>
+</body>
+</html>
