@@ -1,8 +1,10 @@
 import type { Effect } from '../core/types';
 import { asciiEffect } from './ascii';
 import { contourEffect } from './contour';
+import { dieCutEffect } from './dieCut';
 import { ditherEffect } from './dither';
 import { duotoneEffect } from './duotone';
+import { edgeThermalEffect } from './edgeThermal';
 import { fragmentSlitEffect } from './fragmentSlit';
 import { grainEffect } from './grain';
 import { halftoneEffect } from './halftone';
@@ -35,6 +37,8 @@ export const EFFECTS: Readonly<Record<string, RegisteredEffect>> = {
   [lineScanEffect.id]: lineScanEffect as unknown as RegisteredEffect,
   [voronoiEffect.id]: voronoiEffect as unknown as RegisteredEffect,
   [kaleidoscopeEffect.id]: kaleidoscopeEffect as unknown as RegisteredEffect,
+  [edgeThermalEffect.id]: edgeThermalEffect as unknown as RegisteredEffect,
+  [dieCutEffect.id]: dieCutEffect as unknown as RegisteredEffect,
 };
 
 export function getEffectById(id: string): RegisteredEffect | undefined {
