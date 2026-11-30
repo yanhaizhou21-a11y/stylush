@@ -9,6 +9,7 @@ import {
   type InlineCutoutParams,
 } from './effects/inlineCutout';
 import { exportCanvasPng } from './export/png';
+import { decodeLayersFromHash, encodeLayersToHash } from './presets/urlHash';
 import { useStudioStore } from './state/studioStore';
 import { CanvasStage } from './ui/CanvasStage';
 import { Header, type ExportScale } from './ui/Header';
@@ -33,6 +34,7 @@ export function App() {
   const setScanning = useStudioStore((s) => s.setScanning);
   const triggerScanAnimation = useStudioStore((s) => s.triggerScanAnimation);
   const showToast = useStudioStore((s) => s.showToast);
+  const replaceLayers = useStudioStore((s) => s.replaceLayers);
   const undo = useStudioStore((s) => s.undo);
   const redo = useStudioStore((s) => s.redo);
 
@@ -83,16 +85,23 @@ export function App() {
     [setSources, triggerScanAnimation, showToast],
   );
 
-  // Initialize MaskProvider & initial demo
+  // Initialize MaskProvider, hydrate URL hash if present, and load initial demo
   useEffect(() => {
     const provider = new MaskProvider();
     maskProviderRef.current = provider;
+
+    const hashLayers = decodeLayersFromHash(window.location.hash);
+    if (hashLayers) {
+      replaceLayers(hashLayers, false);
+      showToast('Restored preset from URL');
+    }
+
     void loadDemo('botanical');
     return () => {
       provider.dispose();
       maskProviderRef.current = null;
     };
-  }, [loadDemo]);
+  }, [loadDemo, replaceLayers, showToast]);
 
   // Keyboard Undo / Redo
   useEffect(() => {
@@ -247,6 +256,19 @@ export function App() {
     [masterSource, workingSource, layers, masksByLayerId, selectedLayerId, showToast],
   );
 
+  const handleShareUrl = useCallback(() => {
+    const hash = encodeLayersToHash(layers);
+    window.history.replaceState(null, '', hash);
+    if (navigator.clipboard?.writeText) {
+      void navigator.clipboard.writeText(window.location.href).then(
+        () => showToast('Copied shareable preset URL'),
+        () => showToast('Updated URL hash'),
+      );
+    } else {
+      showToast('Updated URL hash');
+    }
+  }, [layers, showToast]);
+
   const selectedLayer = layers.find((l) => l.id === selectedLayerId) ?? layers[0];
 
   return (
@@ -254,6 +276,7 @@ export function App() {
       <Header
         onUploadFile={(f) => void handleUploadFile(f)}
         onExportPng={handleExportPng}
+        onShareUrl={handleShareUrl}
       />
 
       <main className="flex-1 flex flex-col lg:flex-row min-h-0">
