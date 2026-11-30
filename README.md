@@ -8,7 +8,7 @@ Load any image, stack non-destructive generative effects (WebGL2 GLSL & Canvas 2
 ![WebGL2 + Canvas 2D](https://img.shields.io/badge/Renderer-WebGL2%20%2B%20Canvas%202D-0EA5E9?style=flat-square)
 ![Offline PWA](https://img.shields.io/badge/Offline-PWA%20Ready-10B981?style=flat-square)
 ![31 Live Effects](https://img.shields.io/badge/Effects-31%20Live-18181B?style=flat-square)
-![License MIT/Apache-2.0 Deps](https://img.shields.io/badge/Deps-MIT%20%2F%20Apache--2.0-52525B?style=flat-square)
+![License: MIT](https://img.shields.io/badge/License-MIT-52525B?style=flat-square)
 
 ---
 
@@ -184,3 +184,9 @@ npm run dev
 - **Export & Storage**: `ag-psd` (layered PSD), `MediaRecorder` (WebM), `idb-keyval` (IndexedDB presets)
 - **Offline & Segmentation**: `vite-plugin-pwa`, `@fontsource/inter`, `@fontsource/jetbrains-mono`, `@mediapipe/tasks-vision` (optional local model with deterministic offline saliency fallback)
 - **Testing**: Vitest
+
+---
+
+## License
+
+Released under the [MIT License](./LICENSE).
