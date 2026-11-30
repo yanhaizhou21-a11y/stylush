@@ -13,7 +13,7 @@ describe('Effect registry & catalog integrity', () => {
       .filter((id): id is string => Boolean(id))
       .sort();
 
-    expect(registeredIds.length).toBe(31);
+    expect(registeredIds.length).toBe(34);
     expect(registeredIds).toEqual(liveCatalogIds);
   });
 
@@ -36,7 +36,7 @@ describe('Effect registry & catalog integrity', () => {
 
   it('ensures every live TOOL_CATALOG entry maps to a registered effect', () => {
     const liveItems = TOOL_CATALOG.filter((item) => item.status === 'live');
-    expect(liveItems.length).toBe(31);
+    expect(liveItems.length).toBe(34);
     expect(TOOL_CATALOG.filter((t) => t.status === 'planned').length).toBe(0);
 
     for (const item of liveItems) {

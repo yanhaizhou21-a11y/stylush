@@ -11,6 +11,7 @@ import { duotoneEffect } from './duotone';
 import { echoTunnelEffect } from './echoTunnel';
 import { edgeThermalEffect } from './edgeThermal';
 import { extrudeTypeEffect } from './extrudeType';
+import { fractalGlassEffect } from './fractalGlass';
 import { fragmentSlitEffect } from './fragmentSlit';
 import { frostedGlassEffect } from './frostedGlass';
 import { grainEffect } from './grain';
@@ -19,8 +20,10 @@ import { inlineCutoutEffect } from './inlineCutout';
 import { kaleidoscopeEffect } from './kaleidoscope';
 import { lineScanEffect } from './lineScan';
 import { liquidWarpEffect } from './liquidWarp';
+import { modularTypeEffect } from './modularType';
 import { pixelSortEffect } from './pixelSort';
 import { radialTypeEffect } from './radialType';
+import { rebusEffect } from './rebus';
 import { rgbSplitEffect } from './rgbSplit';
 import { risographEffect } from './risograph';
 import { slitScanVariantsEffect } from './slitScanVariants';
@@ -65,6 +68,9 @@ export const EFFECTS: Readonly<Record<string, RegisteredEffect>> = {
   [slitScanVariantsEffect.id]: slitScanVariantsEffect as unknown as RegisteredEffect,
   [cvTelemetryEffect.id]: cvTelemetryEffect as unknown as RegisteredEffect,
   [swissGridEffect.id]: swissGridEffect as unknown as RegisteredEffect,
+  [fractalGlassEffect.id]: fractalGlassEffect as unknown as RegisteredEffect,
+  [rebusEffect.id]: rebusEffect as unknown as RegisteredEffect,
+  [modularTypeEffect.id]: modularTypeEffect as unknown as RegisteredEffect,
 };
 
 export function getEffectById(id: string): RegisteredEffect | undefined {

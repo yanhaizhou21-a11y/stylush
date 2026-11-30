@@ -1,7 +1,9 @@
+import * as Popover from '@radix-ui/react-popover';
 import * as Select from '@radix-ui/react-select';
 import * as Slider from '@radix-ui/react-slider';
 import * as Switch from '@radix-ui/react-switch';
 import { useMemo, useState } from 'react';
+import { REBUS_ICONS } from '../assets/rebusIcons';
 import type { ParamDef } from '../core/types';
 import { getEffectById } from '../effects';
 import {
@@ -9,7 +11,9 @@ import {
   clearBrackets,
   parseTextTokens,
 } from '../effects/inlineCutout';
+import { autoRebusTokens, clearRebusTokens } from '../effects/rebus';
 import { useStudioStore } from '../state/studioStore';
+import { ColorPicker } from './ColorPicker';
 
 export function ParamControls() {
   const layers = useStudioStore((s) => s.layers);
@@ -223,44 +227,16 @@ export function ParamControls() {
                   if (def.type === 'color') {
                     const colorVal = String(value ?? '#ffffff');
                     return (
-                      <div key={key} className="space-y-2">
-                        <div className="flex items-center justify-between">
-                          <span className="font-mono text-[10px] uppercase tracking-wider text-[var(--ink-secondary)]">
-                            {def.label}
-                          </span>
-                          <span className="font-mono text-[11px] text-[var(--ink-primary)]">
-                            {colorVal}
-                          </span>
-                        </div>
-                        {def.swatches && (
-                          <div className="flex items-center gap-2 flex-wrap">
-                            {def.swatches.map((sw) => {
-                              const active = sw.value === colorVal;
-                              return (
-                                <button
-                                  key={sw.value}
-                                  type="button"
-                                  title={sw.label}
-                                  onClick={() =>
-                                    updateLayerParams(layer.id, { [key]: sw.value }, true)
-                                  }
-                                  className={`min-h-[34px] px-2.5 py-1 rounded-md border text-[10px] font-mono font-semibold transition ${
-                                    active
-                                      ? 'ring-2 ring-[var(--accent)] border-[var(--accent)]'
-                                      : 'border-[var(--border-strong)]'
-                                  }`}
-                                  style={{
-                                    backgroundColor: sw.value,
-                                    color: sw.value === '#09090b' ? '#f4f4f5' : '#18181b',
-                                  }}
-                                >
-                                  {sw.label}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        )}
-                      </div>
+                      <ColorPicker
+                        key={key}
+                        label={def.label}
+                        value={colorVal}
+                        swatches={def.swatches}
+                        onDragStart={() => commitHistorySnapshot()}
+                        onChange={(hex, commit) =>
+                          updateLayerParams(layer.id, { [key]: hex }, commit)
+                        }
+                      />
                     );
                   }
 
@@ -268,6 +244,8 @@ export function ParamControls() {
                     const textVal = String(value ?? '');
                     const isInlineText =
                       layer.effectId === 'inlineCutout' && key === 'text';
+                    const isRebusText =
+                      layer.effectId === 'rebus' && key === 'text';
                     const slotCount = isInlineText
                       ? parseTextTokens(textVal).slotCount
                       : 0;
@@ -322,6 +300,84 @@ export function ParamControls() {
                             >
                               Clear []
                             </button>
+                          </div>
+                        )}
+                        {isRebusText && (
+                          <div className="grid grid-cols-3 gap-1.5 pt-1">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                updateLayerParams(
+                                  layer.id,
+                                  { text: autoRebusTokens(textVal) },
+                                  true,
+                                )
+                              }
+                              className="min-h-[36px] px-2 py-1.5 rounded-md bg-[var(--bg-surface)] hover:opacity-90 border border-[var(--border-strong)] text-[11px] font-mono text-[var(--ink-primary)] transition"
+                            >
+                              Auto []
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                updateLayerParams(
+                                  layer.id,
+                                  { text: clearRebusTokens(textVal) },
+                                  true,
+                                )
+                              }
+                              className="min-h-[36px] px-2 py-1.5 rounded-md bg-[var(--bg-surface)] hover:opacity-90 border border-[var(--border-hairline)] text-[11px] font-mono text-[var(--ink-secondary)] transition"
+                            >
+                              Clear []
+                            </button>
+                            <Popover.Root>
+                              <Popover.Trigger asChild>
+                                <button
+                                  type="button"
+                                  className="min-h-[36px] px-2 py-1.5 rounded-md bg-[var(--bg-surface)] hover:opacity-90 border border-[var(--border-strong)] text-[11px] font-mono text-[var(--ink-primary)] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+                                >
+                                  Insert Icon
+                                </button>
+                              </Popover.Trigger>
+                              <Popover.Portal>
+                                <Popover.Content
+                                  sideOffset={6}
+                                  align="end"
+                                  className="z-50 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-strong)] shadow-xl focus:outline-none"
+                                >
+                                  <div className="w-72 max-h-64 overflow-y-auto grid grid-cols-6 gap-1.5 p-2">
+                                    {REBUS_ICONS.map((icon) => (
+                                      <button
+                                        key={icon.id}
+                                        type="button"
+                                        title={`${icon.label} [${icon.id}]`}
+                                        aria-label={`Insert ${icon.label}`}
+                                        onClick={() => {
+                                          const needsSpace =
+                                            textVal.length > 0 &&
+                                            !/\s$/.test(textVal);
+                                          const nextText = `${textVal}${needsSpace ? ' ' : ''}[${icon.id}]`;
+                                          updateLayerParams(
+                                            layer.id,
+                                            { text: nextText },
+                                            true,
+                                          );
+                                        }}
+                                        className="h-9 rounded-md bg-[var(--bg-surface)] border border-[var(--border-hairline)] hover:border-[var(--border-strong)] flex items-center justify-center text-[var(--ink-primary)] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+                                      >
+                                        <svg
+                                          viewBox="0 0 256 256"
+                                          className="w-6 h-6 fill-current"
+                                          aria-hidden="true"
+                                        >
+                                          <path d={icon.path} />
+                                        </svg>
+                                      </button>
+                                    ))}
+                                  </div>
+                                </Popover.Content>
+                              </Popover.Portal>
+                            </Popover.Root>
                           </div>
                         )}
                       </div>

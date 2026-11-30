@@ -235,14 +235,14 @@ export function StudioView({
                 onClick={() => onLoadDemo('botanical')}
                 className="py-1.5 px-2 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] font-mono text-[10px] uppercase tracking-wider text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition"
               >
-                Flower
+                Poppy Field
               </button>
               <button
                 type="button"
                 onClick={() => onLoadDemo('crosswalk')}
                 className="py-1.5 px-2 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] font-mono text-[10px] uppercase tracking-wider text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] transition"
               >
-                Crosswalk
+                Coastal Night
               </button>
             </div>
           </div>
@@ -417,14 +417,14 @@ export function StudioView({
                     onClick={() => onLoadDemo('botanical')}
                     className="min-h-[44px] rounded-md border border-[var(--border-strong)] font-mono text-xs"
                   >
-                    Flower Demo
+                    Poppy Field
                   </button>
                   <button
                     type="button"
                     onClick={() => onLoadDemo('crosswalk')}
                     className="min-h-[44px] rounded-md border border-[var(--border-strong)] font-mono text-xs"
                   >
-                    Crosswalk Demo
+                    Coastal Night
                   </button>
                   <button
                     type="button"

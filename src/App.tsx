@@ -58,15 +58,15 @@ export function App() {
       setSources({
         master,
         working,
-        name: demo === 'crosswalk' ? 'Crosswalk Demo' : 'Botanical Demo',
+        name: demo === 'crosswalk' ? 'Coastal Night' : 'Poppy Field',
         activeDemo: demo,
       });
       triggerScanAnimation();
       if (!silent) {
         showToast(
           demo === 'crosswalk'
-            ? 'Loaded Crosswalk Demo'
-            : 'Loaded Botanical Flower Demo',
+            ? 'Loaded Coastal Night Demo'
+            : 'Loaded Poppy Field Demo',
         );
       }
     },

@@ -93,7 +93,7 @@ export const useStudioStore = create<StudioState>((set, get) => ({
   masterSource: null,
   workingSource: null,
   sourceId: 0,
-  sourceName: 'Botanical Demo',
+  sourceName: 'Poppy Field',
   activeDemo: 'botanical',
 
   layers: [initialLayer],
