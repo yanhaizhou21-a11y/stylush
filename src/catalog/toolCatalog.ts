@@ -52,8 +52,10 @@ export const TOOL_CATALOG: ReadonlyArray<ToolCatalogItem> = [
     name: 'DITHER',
     makes: 'Floyd-Steinberg, Atkinson, Bayer, 1-bit Mac bitmaps',
     kind: 'pixel',
-    status: 'planned',
+    status: 'live',
     phase: 2,
+    effectId: 'dither',
+    defaultDemo: 'crosswalk',
   },
   {
     id: 'pixelSort',
