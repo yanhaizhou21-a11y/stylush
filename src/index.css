@@ -9,14 +9,49 @@
   --color-studio-surface: #18181b;
   --color-studio-border: #27272a;
   --color-studio-accent: #38bdf8;
+  --color-studio-cyan: #38bdf8;
 }
 
 :root {
   color-scheme: dark;
 }
 
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  background-color: #09090b;
+  color: #fafafa;
+  font-family: var(--font-sans);
+  overflow-x: hidden;
+}
+
+.dot-stage,
 .canvas-stage {
   background-color: #0c0c0f;
-  background-image: radial-gradient(#27272a 1px, transparent 1px);
+  background-image: radial-gradient(rgba(255, 255, 255, 0.11) 1px, transparent 1px);
   background-size: 20px 20px;
+}
+
+.drop-active {
+  outline: 2px dashed #38bdf8;
+  outline-offset: -8px;
+  background-color: rgba(56, 189, 248, 0.06);
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #111114;
+}
+::-webkit-scrollbar-thumb {
+  background: #27272a;
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #3f3f46;
 }
