@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react';
+import type { ToolCatalogItem } from './catalog/toolCatalog';
 import { generateBotanicalDemo, generateCrosswalkDemo } from './core/demoImages';
 import { normalizeWorkingBitmap, resolveCanvasSize } from './core/layerStack';
 import { MaskProvider } from './core/maskProvider';
@@ -11,26 +12,28 @@ import {
 import { exportCanvasPng } from './export/png';
 import { decodeLayersFromHash, encodeLayersToHash } from './presets/urlHash';
 import { useStudioStore } from './state/studioStore';
-import { CanvasStage } from './ui/CanvasStage';
-import { Header, type ExportScale } from './ui/Header';
-import { LayerList } from './ui/LayerList';
-import { ParamControls } from './ui/ParamControls';
-import { PresetPanel } from './ui/PresetPanel';
+import { IndexView } from './ui/IndexView';
+import { StudioView, type ExportScale } from './ui/StudioView';
 import { Toast } from './ui/Toast';
 
 export function App() {
   const maskProviderRef = useRef<MaskProvider | null>(null);
 
+  const view = useStudioStore((s) => s.view);
+  const theme = useStudioStore((s) => s.theme);
+  const activeDemo = useStudioStore((s) => s.activeDemo);
   const workingSource = useStudioStore((s) => s.workingSource);
   const masterSource = useStudioStore((s) => s.masterSource);
   const sourceId = useStudioStore((s) => s.sourceId);
   const layers = useStudioStore((s) => s.layers);
   const selectedLayerId = useStudioStore((s) => s.selectedLayerId);
   const masksByLayerId = useStudioStore((s) => s.masksByLayerId);
-  const renderTimeMs = useStudioStore((s) => s.renderTimeMs);
 
+  const setView = useStudioStore((s) => s.setView);
+  const openToolInStudio = useStudioStore((s) => s.openToolInStudio);
   const setSources = useStudioStore((s) => s.setSources);
   const setLayerMask = useStudioStore((s) => s.setLayerMask);
+  const setLayerSeed = useStudioStore((s) => s.setLayerSeed);
   const setScanning = useStudioStore((s) => s.setScanning);
   const triggerScanAnimation = useStudioStore((s) => s.triggerScanAnimation);
   const showToast = useStudioStore((s) => s.showToast);
@@ -38,8 +41,12 @@ export function App() {
   const undo = useStudioStore((s) => s.undo);
   const redo = useStudioStore((s) => s.redo);
 
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', theme === 'darkroom');
+  }, [theme]);
+
   const loadDemo = useCallback(
-    async (demo: 'botanical' | 'crosswalk') => {
+    async (demo: 'botanical' | 'crosswalk', silent = false) => {
       const master =
         demo === 'crosswalk'
           ? await generateCrosswalkDemo()
@@ -52,11 +59,13 @@ export function App() {
         activeDemo: demo,
       });
       triggerScanAnimation();
-      showToast(
-        demo === 'crosswalk'
-          ? 'Loaded Crosswalk Demo'
-          : 'Loaded Botanical Flower Demo',
-      );
+      if (!silent) {
+        showToast(
+          demo === 'crosswalk'
+            ? 'Loaded Crosswalk Demo'
+            : 'Loaded Botanical Flower Demo',
+        );
+      }
     },
     [setSources, triggerScanAnimation, showToast],
   );
@@ -85,7 +94,7 @@ export function App() {
     [setSources, triggerScanAnimation, showToast],
   );
 
-  // Initialize MaskProvider, hydrate URL hash if present, and load initial demo
+  // Initialize MaskProvider, hydrate URL hash if present, and load initial demo.
   useEffect(() => {
     const provider = new MaskProvider();
     maskProviderRef.current = provider;
@@ -93,18 +102,20 @@ export function App() {
     const hashLayers = decodeLayersFromHash(window.location.hash);
     if (hashLayers) {
       replaceLayers(hashLayers, false);
+      setView('studio');
       showToast('Restored preset from URL');
     }
 
-    void loadDemo('botanical');
+    void loadDemo('botanical', true);
     return () => {
       provider.dispose();
       maskProviderRef.current = null;
     };
-  }, [loadDemo, replaceLayers, showToast]);
+  }, [loadDemo, replaceLayers, setView, showToast]);
 
-  // Keyboard Undo / Redo
+  // Studio keyboard shortcuts: Undo/Redo + Space for New Variation.
   useEffect(() => {
+    if (view !== 'studio') return;
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       if (
@@ -120,13 +131,19 @@ export function App() {
       } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'y') {
         e.preventDefault();
         redo();
+      } else if (e.code === 'Space') {
+        e.preventDefault();
+        const activeLayer = layers.find((l) => l.id === selectedLayerId) ?? layers[0];
+        if (activeLayer) {
+          setLayerSeed(activeLayer.id, Math.floor(1000 + Math.random() * 899999));
+          triggerScanAnimation();
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [undo, redo]);
+  }, [view, undo, redo, layers, selectedLayerId, setLayerSeed, triggerScanAnimation]);
 
-  // Run worker scan whenever workingSource or scan-affecting layer params change
   const scanFingerprint = JSON.stringify(
     layers.map((l) => {
       if (l.effectId === 'fragmentSlit') {
@@ -228,6 +245,21 @@ export function App() {
     };
   }, [workingSource, sourceId, scanFingerprint, layers, setLayerMask, setScanning]);
 
+  const handleOpenTool = useCallback(
+    (item: ToolCatalogItem) => {
+      if (item.status !== 'live' || !item.effectId) return;
+      openToolInStudio(item.effectId);
+      if (
+        activeDemo !== 'upload' &&
+        item.defaultDemo &&
+        item.defaultDemo !== activeDemo
+      ) {
+        void loadDemo(item.defaultDemo, true);
+      }
+    },
+    [activeDemo, loadDemo, openToolInStudio],
+  );
+
   const handleExportPng = useCallback(
     async (scale: ExportScale) => {
       if (!masterSource || !workingSource) return;
@@ -269,37 +301,19 @@ export function App() {
     }
   }, [layers, showToast]);
 
-  const selectedLayer = layers.find((l) => l.id === selectedLayerId) ?? layers[0];
-
   return (
-    <div className="bg-studio-bg text-zinc-100 min-h-screen flex flex-col lg:h-screen lg:overflow-hidden selection:bg-sky-500/30 selection:text-sky-200">
-      <Header
-        onUploadFile={(f) => void handleUploadFile(f)}
-        onExportPng={handleExportPng}
-        onShareUrl={handleShareUrl}
-      />
-
-      <main className="flex-1 flex flex-col lg:flex-row min-h-0">
-        <CanvasStage onUploadFile={(f) => void handleUploadFile(f)} />
-
-        <aside className="w-full lg:w-[360px] xl:w-[375px] border-t lg:border-t-0 lg:border-l border-studio-border bg-studio-panel flex flex-col shrink-0 lg:h-full overflow-hidden">
-          <LayerList />
-          <PresetPanel onLoadDemo={(d) => void loadDemo(d)} />
-          <ParamControls />
-
-          <footer className="p-3 border-t border-studio-border bg-studio-surface/40 flex items-center justify-between text-[11px] font-mono text-zinc-500 shrink-0">
-            <span>
-              SEED:{' '}
-              <strong className="text-zinc-300">
-                {selectedLayer?.seed ?? 4091}
-              </strong>
-            </span>
-            <span>{renderTimeMs}ms</span>
-          </footer>
-        </aside>
-      </main>
-
+    <>
+      {view === 'index' ? (
+        <IndexView onOpenTool={handleOpenTool} />
+      ) : (
+        <StudioView
+          onUploadFile={(f) => void handleUploadFile(f)}
+          onLoadDemo={(d) => void loadDemo(d)}
+          onExportPng={handleExportPng}
+          onShareUrl={handleShareUrl}
+        />
+      )}
       <Toast />
-    </div>
+    </>
   );
 }

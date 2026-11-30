@@ -8,11 +8,7 @@ import {
 } from '../presets/storage';
 import { useStudioStore } from '../state/studioStore';
 
-interface PresetPanelProps {
-  onLoadDemo: (demo: 'botanical' | 'crosswalk') => void;
-}
-
-export function PresetPanel({ onLoadDemo }: PresetPanelProps) {
+export function PresetPanel() {
   const layers = useStudioStore((s) => s.layers);
   const selectedLayerId = useStudioStore((s) => s.selectedLayerId);
   const applyEffectPreset = useStudioStore((s) => s.applyEffectPreset);
@@ -44,28 +40,9 @@ export function PresetPanel({ onLoadDemo }: PresetPanelProps) {
   };
 
   return (
-    <div className="p-3 border-b border-studio-border space-y-3 shrink-0">
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-[11px] font-mono uppercase tracking-wider text-zinc-400">
-          Presets
-        </span>
-        <div className="flex items-center gap-2 text-[11px]">
-          <button
-            type="button"
-            onClick={() => onLoadDemo('botanical')}
-            className="text-sky-400 hover:text-sky-300 font-medium transition"
-          >
-            Flower Demo
-          </button>
-          <span className="text-zinc-700">·</span>
-          <button
-            type="button"
-            onClick={() => onLoadDemo('crosswalk')}
-            className="text-sky-400 hover:text-sky-300 font-medium transition"
-          >
-            Crosswalk Demo
-          </button>
-        </div>
+    <div className="space-y-3">
+      <div className="font-mono text-[10px] uppercase tracking-widest text-[var(--ink-muted)]">
+        PRESETS
       </div>
 
       {presets.length > 0 && selectedLayer && (
@@ -76,21 +53,22 @@ export function PresetPanel({ onLoadDemo }: PresetPanelProps) {
               type="button"
               onClick={() => {
                 applyEffectPreset(selectedLayer.id, preset.id);
-                showToast(`Applied "${preset.label}" preset`);
+                showToast(`Applied "${preset.label}"`);
               }}
-              className="px-2.5 py-2 rounded-lg bg-studio-surface hover:bg-zinc-800 border border-studio-border hover:border-sky-500/50 text-left transition"
+              className="min-h-[44px] px-2.5 py-2 rounded-md bg-[var(--bg-surface)] hover:bg-[var(--bg-elevated)] border border-[var(--border-hairline)] hover:border-[var(--border-strong)] text-left transition"
             >
-              <div className="text-xs font-semibold text-zinc-100 truncate">
+              <div className="text-[11px] font-semibold text-[var(--ink-primary)] truncate">
                 {preset.label}
               </div>
-              <div className="text-[10px] text-zinc-400 truncate">{preset.subtitle}</div>
+              <div className="font-mono text-[9px] text-[var(--ink-muted)] truncate">
+                {preset.subtitle}
+              </div>
             </button>
           ))}
         </div>
       )}
 
-      {/* IndexedDB Saved Presets */}
-      <div className="space-y-1.5 pt-1 border-t border-studio-border/60">
+      <div className="space-y-2 pt-2 border-t border-[var(--border-hairline)]">
         <div className="flex items-center gap-1.5">
           <input
             type="text"
@@ -100,23 +78,23 @@ export function PresetPanel({ onLoadDemo }: PresetPanelProps) {
               if (e.key === 'Enter') void handleSave();
             }}
             placeholder="Save stack preset..."
-            className="flex-1 min-w-0 rounded-md bg-studio-surface border border-studio-border px-2 py-1 text-[11px] text-zinc-200 placeholder:text-zinc-500 outline-none focus:border-sky-500"
+            className="flex-1 min-w-0 min-h-[36px] rounded-md bg-[var(--bg-elevated)] border border-[var(--border-strong)] px-2.5 py-1 text-xs font-mono text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] outline-none focus:border-[var(--accent)]"
           />
           <button
             type="button"
             onClick={() => void handleSave()}
-            className="px-2.5 py-1 rounded-md bg-studio-surface hover:bg-zinc-800 border border-studio-border hover:border-sky-500/50 text-[11px] font-medium text-zinc-200 transition shrink-0"
+            className="min-h-[36px] px-3 py-1 rounded-md bg-[var(--ink-primary)] text-[var(--bg-page)] font-mono text-[10px] font-semibold uppercase tracking-wider hover:opacity-90 transition shrink-0"
           >
             Save
           </button>
         </div>
 
         {savedPresets.length > 0 && (
-          <div className="flex flex-wrap gap-1 max-h-20 overflow-y-auto">
+          <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto">
             {savedPresets.map((sp) => (
               <div
                 key={sp.id}
-                className="inline-flex items-center gap-1 rounded bg-studio-surface border border-studio-border px-2 py-0.5 text-[10px]"
+                className="inline-flex items-center gap-1.5 rounded-full bg-[var(--bg-surface)] border border-[var(--border-strong)] px-2.5 py-1 text-[10px] font-mono"
               >
                 <button
                   type="button"
@@ -124,7 +102,7 @@ export function PresetPanel({ onLoadDemo }: PresetPanelProps) {
                     replaceLayers(sp.layers, true);
                     showToast(`Loaded "${sp.name}"`);
                   }}
-                  className="text-zinc-200 hover:text-sky-300 font-medium truncate max-w-[110px]"
+                  className="text-[var(--ink-primary)] hover:text-[var(--accent)] font-medium truncate max-w-[120px]"
                 >
                   {sp.name}
                 </button>
@@ -132,7 +110,7 @@ export function PresetPanel({ onLoadDemo }: PresetPanelProps) {
                   type="button"
                   title="Delete preset"
                   onClick={() => void handleDelete(sp.id)}
-                  className="text-zinc-500 hover:text-rose-400"
+                  className="text-[var(--ink-muted)] hover:text-rose-500"
                 >
                   ✕
                 </button>

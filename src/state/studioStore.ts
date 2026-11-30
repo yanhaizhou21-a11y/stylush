@@ -6,6 +6,8 @@ import { getEffectById } from '../effects';
 const MAX_HISTORY = 50;
 
 export type ActiveDemoKind = 'botanical' | 'crosswalk' | 'upload';
+export type AppView = 'index' | 'studio';
+export type StudioTheme = 'paper' | 'darkroom';
 
 export interface ToastMessage {
   id: number;
@@ -20,6 +22,9 @@ function cloneLayers(layers: ReadonlyArray<Layer>): Layer[] {
 }
 
 export interface StudioState {
+  view: AppView;
+  theme: StudioTheme;
+
   masterSource: ImageBitmap | null;
   workingSource: ImageBitmap | null;
   sourceId: number;
@@ -38,6 +43,10 @@ export interface StudioState {
 
   past: Layer[][];
   future: Layer[][];
+
+  setView: (view: AppView) => void;
+  toggleTheme: () => void;
+  openToolInStudio: (effectId: string) => void;
 
   setSources: (opts: {
     master: ImageBitmap;
@@ -78,6 +87,9 @@ const initialLayer = createLayer('fragmentSlit', 4091);
 let toastSeq = 1;
 
 export const useStudioStore = create<StudioState>((set, get) => ({
+  view: 'index',
+  theme: 'paper',
+
   masterSource: null,
   workingSource: null,
   sourceId: 0,
@@ -96,6 +108,38 @@ export const useStudioStore = create<StudioState>((set, get) => ({
 
   past: [],
   future: [],
+
+  setView(view) {
+    set({ view });
+  },
+
+  toggleTheme() {
+    set((state) => ({
+      theme: state.theme === 'paper' ? 'darkroom' : 'paper',
+    }));
+  },
+
+  openToolInStudio(effectId) {
+    const state = get();
+    const existing = state.layers.find((l) => l.effectId === effectId);
+    if (existing) {
+      set({
+        view: 'studio',
+        selectedLayerId: existing.id,
+      });
+      return;
+    }
+    const nextLayer = createLayer(effectId);
+    const past = [...state.past, cloneLayers(state.layers)].slice(-MAX_HISTORY);
+    set({
+      view: 'studio',
+      layers: [nextLayer],
+      selectedLayerId: nextLayer.id,
+      masksByLayerId: {},
+      past,
+      future: [],
+    });
+  },
 
   setSources({ master, working, name, activeDemo }) {
     const prevMaster = get().masterSource;

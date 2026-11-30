@@ -42,9 +42,16 @@ export function CanvasStage({ onUploadFile }: CanvasStageProps) {
   const showOriginal = useStudioStore((s) => s.showOriginal);
   const isScanning = useStudioStore((s) => s.isScanning);
   const scanAnimNonce = useStudioStore((s) => s.scanAnimNonce);
+  const pastCount = useStudioStore((s) => s.past.length);
+  const futureCount = useStudioStore((s) => s.future.length);
+
   const setRenderTimeMs = useStudioStore((s) => s.setRenderTimeMs);
   const updateLayerParams = useStudioStore((s) => s.updateLayerParams);
   const commitHistorySnapshot = useStudioStore((s) => s.commitHistorySnapshot);
+  const setShowOriginal = useStudioStore((s) => s.setShowOriginal);
+  const triggerScanAnimation = useStudioStore((s) => s.triggerScanAnimation);
+  const undo = useStudioStore((s) => s.undo);
+  const redo = useStudioStore((s) => s.redo);
 
   const selectedLayer = useMemo(
     () => layers.find((l) => l.id === selectedLayerId) ?? layers[0] ?? null,
@@ -57,7 +64,6 @@ export function CanvasStage({ onUploadFile }: CanvasStageProps) {
     return resolveCanvasSize(workingSource.width, workingSource.height, layers);
   }, [workingSource, layers]);
 
-  // Find active visible inlineCutout layer for interactive box dragging
   const activeCutoutLayer = useMemo(() => {
     for (let i = layers.length - 1; i >= 0; i--) {
       const l = layers[i];
@@ -83,7 +89,6 @@ export function CanvasStage({ onUploadFile }: CanvasStageProps) {
     );
   }, [activeCutoutLayer, masksByLayerId, workingSource]);
 
-  // Render layer stack onto OffscreenCanvas and blit to visible <canvas>
   useEffect(() => {
     if (!workingSource) return;
     let cancelled = false;
@@ -119,7 +124,6 @@ export function CanvasStage({ onUploadFile }: CanvasStageProps) {
             ctx.clearRect(0, 0, width, height);
             ctx.drawImage(offscreenRef.current, 0, 0);
 
-            // Interactive hover/drag ring for inlineCutout
             const highlightIdx = dragState.active
               ? dragState.cutoutIndex
               : dragState.hoverIndex;
@@ -237,16 +241,9 @@ export function CanvasStage({ onUploadFile }: CanvasStageProps) {
     }
   };
 
-  const metricLabel =
-    selectedMask?.algorithm === 'cutout' ? 'SLOTS' : 'CELLS';
-  const metricValue =
-    selectedMask?.algorithm === 'cutout'
-      ? selectedMask.cutouts.length
-      : selectedMask?.cells.length ?? 0;
-
   return (
     <section
-      className={`dot-stage relative flex-1 flex flex-col items-center justify-center p-4 sm:p-6 min-h-[52vh] lg:min-h-0 overflow-hidden transition-colors ${
+      className={`relative flex-1 bg-[var(--stage-bg)] flex flex-col items-center justify-between p-4 sm:p-6 min-h-[52vh] lg:min-h-0 overflow-hidden transition-colors ${
         isDragOver ? 'drop-active' : ''
       }`}
       onDragEnter={(e) => {
@@ -270,80 +267,110 @@ export function CanvasStage({ onUploadFile }: CanvasStageProps) {
         if (file) onUploadFile(file);
       }}
     >
-      {/* Floating Telemetry HUD */}
-      <div className="absolute top-3 left-3 z-20 flex flex-wrap items-center gap-1.5 pointer-events-none">
-        <div className="px-2.5 py-1 rounded-md bg-studio-panel/85 backdrop-blur border border-studio-border text-[11px] font-mono text-zinc-300 flex items-center gap-2">
+      {/* Top status strip */}
+      <div className="w-full flex items-center justify-between gap-2 font-mono text-[10px] tracking-widest text-[var(--ink-muted)] uppercase pointer-events-none">
+        <div className="flex items-center gap-2">
           <span
-            className={`w-2 h-2 rounded-full ${
+            className={`w-1.5 h-1.5 rounded-full ${
               isScanning
-                ? 'bg-sky-400 animate-pulse'
+                ? 'bg-[var(--accent)]'
                 : showOriginal
-                  ? 'bg-amber-400'
-                  : 'bg-emerald-400'
+                  ? 'bg-amber-500'
+                  : 'bg-emerald-500'
             }`}
           />
           <span>
             {isScanning
-              ? 'SCANNING OBJECT...'
+              ? 'SCANNING'
               : showOriginal
-                ? 'ORIGINAL PREVIEW'
+                ? 'ORIGINAL'
                 : 'READY'}
           </span>
         </div>
-        <div className="px-2.5 py-1 rounded-md bg-studio-panel/85 backdrop-blur border border-studio-border text-[11px] font-mono text-zinc-400">
-          {metricLabel}: <span className="text-zinc-100">{metricValue}</span>
-        </div>
-        <div className="hidden sm:block px-2.5 py-1 rounded-md bg-studio-panel/85 backdrop-blur border border-studio-border text-[11px] font-mono text-zinc-400">
-          RES:{' '}
-          <span className="text-zinc-100">
-            {canvasSize.width}×{canvasSize.height}
-          </span>
+        <span className="truncate max-w-[200px]">{sourceName}</span>
+      </div>
+
+      {/* Framed Canvas with architectural registration brackets */}
+      <div className="relative my-auto p-3 sm:p-4 max-w-full max-h-full flex items-center justify-center">
+        <span className="pointer-events-none absolute top-0 left-0 w-3 h-3 border-t border-l border-[var(--border-strong)]" />
+        <span className="pointer-events-none absolute top-0 right-0 w-3 h-3 border-t border-r border-[var(--border-strong)]" />
+        <span className="pointer-events-none absolute bottom-0 left-0 w-3 h-3 border-b border-l border-[var(--border-strong)]" />
+        <span className="pointer-events-none absolute bottom-0 right-0 w-3 h-3 border-b border-r border-[var(--border-strong)]" />
+
+        <div className="relative max-w-full max-h-full flex items-center justify-center shadow-2xl shadow-black/25 overflow-hidden bg-zinc-950">
+          <canvas
+            ref={displayCanvasRef}
+            width={canvasSize.width}
+            height={canvasSize.height}
+            onPointerDown={handlePointerDown}
+            onPointerMove={handlePointerMove}
+            onPointerUp={handlePointerUp}
+            onPointerCancel={handlePointerUp}
+            onPointerLeave={() => {
+              if (!dragState.active && dragState.hoverIndex !== -1) {
+                setDragState((prev) => ({ ...prev, hoverIndex: -1 }));
+              }
+            }}
+            style={{
+              cursor: dragState.active
+                ? 'grabbing'
+                : dragState.hoverIndex !== -1
+                  ? 'grab'
+                  : 'default',
+            }}
+            className="block max-w-full max-h-[55vh] lg:max-h-[calc(100vh-11rem)] w-auto h-auto object-contain touch-none"
+          />
+          <ScanOverlay
+            width={canvasSize.width}
+            height={canvasSize.height}
+            mask={selectedMask}
+            scanAnimNonce={scanAnimNonce}
+          />
         </div>
       </div>
 
-      {/* Bottom Drop Hint */}
-      <div className="absolute bottom-3 left-3 z-20 hidden sm:flex items-center gap-2 px-2.5 py-1 rounded-md bg-studio-panel/80 backdrop-blur border border-studio-border text-[11px] text-zinc-400 pointer-events-none">
-        <span>Drop any photo onto canvas</span>
-        <span className="text-zinc-600">•</span>
-        <span>{sourceName}</span>
-        {activeCutoutLayer && (
-          <>
-            <span className="text-zinc-600">•</span>
-            <span className="text-sky-400">Drag excised boxes to reposition</span>
-          </>
-        )}
-      </div>
+      {/* Bottom Studio action bar */}
+      <div className="w-full flex flex-wrap items-center justify-center gap-2 pt-2">
+        <button
+          type="button"
+          onPointerDown={() => setShowOriginal(true)}
+          onPointerUp={() => setShowOriginal(false)}
+          onPointerLeave={() => setShowOriginal(false)}
+          onPointerCancel={() => setShowOriginal(false)}
+          className="min-h-[38px] px-3.5 rounded-full border border-[var(--border-strong)] bg-[var(--bg-elevated)] font-mono text-[10px] uppercase tracking-wider text-[var(--ink-primary)] hover:bg-[var(--bg-surface)] select-none transition"
+        >
+          Hold Original
+        </button>
 
-      {/* Canvas Container */}
-      <div className="relative max-w-full max-h-full flex items-center justify-center rounded-xl shadow-2xl shadow-black/70 ring-1 ring-zinc-800 overflow-hidden bg-zinc-950">
-        <canvas
-          ref={displayCanvasRef}
-          width={canvasSize.width}
-          height={canvasSize.height}
-          onPointerDown={handlePointerDown}
-          onPointerMove={handlePointerMove}
-          onPointerUp={handlePointerUp}
-          onPointerCancel={handlePointerUp}
-          onPointerLeave={() => {
-            if (!dragState.active && dragState.hoverIndex !== -1) {
-              setDragState((prev) => ({ ...prev, hoverIndex: -1 }));
-            }
-          }}
-          style={{
-            cursor: dragState.active
-              ? 'grabbing'
-              : dragState.hoverIndex !== -1
-                ? 'grab'
-                : 'default',
-          }}
-          className="block max-w-full max-h-[65vh] lg:max-h-[calc(100vh-8.5rem)] w-auto h-auto object-contain touch-none"
-        />
-        <ScanOverlay
-          width={canvasSize.width}
-          height={canvasSize.height}
-          mask={selectedMask}
-          scanAnimNonce={scanAnimNonce}
-        />
+        <button
+          type="button"
+          onClick={() => triggerScanAnimation()}
+          className="min-h-[38px] px-3.5 rounded-full border border-[var(--border-strong)] bg-[var(--bg-elevated)] font-mono text-[10px] uppercase tracking-wider text-[var(--ink-primary)] hover:bg-[var(--bg-surface)] transition"
+        >
+          Scan Sweep
+        </button>
+
+        <button
+          type="button"
+          disabled={pastCount === 0}
+          onClick={undo}
+          className="min-h-[38px] px-3 rounded-full border border-[var(--border-strong)] bg-[var(--bg-elevated)] font-mono text-[10px] uppercase tracking-wider text-[var(--ink-primary)] disabled:opacity-35 transition"
+        >
+          Undo
+        </button>
+
+        <button
+          type="button"
+          disabled={futureCount === 0}
+          onClick={redo}
+          className="min-h-[38px] px-3 rounded-full border border-[var(--border-strong)] bg-[var(--bg-elevated)] font-mono text-[10px] uppercase tracking-wider text-[var(--ink-primary)] disabled:opacity-35 transition"
+        >
+          Redo
+        </button>
+
+        <span className="hidden xl:inline font-mono text-[10px] tracking-widest text-[var(--ink-muted)] uppercase ml-2">
+          SPACE · NEW VARIATION
+        </span>
       </div>
     </section>
   );

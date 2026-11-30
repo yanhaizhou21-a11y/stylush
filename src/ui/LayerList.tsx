@@ -21,10 +21,10 @@ export function LayerList() {
   const selectedLayer = layers.find((l) => l.id === selectedLayerId) ?? layers[0];
 
   return (
-    <div className="p-3 border-b border-studio-border space-y-2.5 shrink-0">
+    <div className="space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[11px] font-mono uppercase tracking-wider text-zinc-400">
-          Layers ({layers.length})
+        <span className="font-mono text-[10px] uppercase tracking-widest text-[var(--ink-muted)]">
+          LAYERS ({layers.length})
         </span>
         <div className="flex items-center gap-1">
           {effects.map((eff) => (
@@ -32,7 +32,7 @@ export function LayerList() {
               key={eff.id}
               type="button"
               onClick={() => addLayer(eff.id)}
-              className="px-2 py-1 rounded bg-studio-surface hover:bg-zinc-800 border border-studio-border hover:border-sky-500/50 text-[10px] font-medium text-zinc-200 transition"
+              className="min-h-[30px] px-2 py-1 rounded-full bg-[var(--bg-surface)] border border-[var(--border-strong)] font-mono text-[10px] text-[var(--ink-primary)] hover:opacity-80 transition"
             >
               + {eff.name.split(' ')[0]}
             </button>
@@ -40,17 +40,17 @@ export function LayerList() {
         </div>
       </div>
 
-      <div className="space-y-1 max-h-36 overflow-y-auto pr-0.5">
+      <div className="space-y-1.5 max-h-40 overflow-y-auto pr-0.5">
         {layers.map((layer, index) => {
           const isSelected = layer.id === selectedLayer?.id;
           return (
             <div
               key={layer.id}
               onClick={() => selectLayer(layer.id)}
-              className={`flex items-center justify-between gap-1.5 px-2 py-1.5 rounded-lg border text-xs cursor-pointer transition ${
+              className={`min-h-[38px] flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-md border text-xs cursor-pointer transition ${
                 isSelected
-                  ? 'bg-sky-500/10 border-sky-500/50 text-zinc-100'
-                  : 'bg-studio-surface/70 border-studio-border text-zinc-400 hover:text-zinc-200'
+                  ? 'bg-[var(--bg-elevated)] border-[var(--ink-primary)] text-[var(--ink-primary)] font-medium'
+                  : 'bg-[var(--bg-surface)] border-[var(--border-hairline)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
               }`}
             >
               <div className="flex items-center gap-2 min-w-0">
@@ -61,15 +61,15 @@ export function LayerList() {
                     e.stopPropagation();
                     toggleLayerVisibility(layer.id);
                   }}
-                  className={`w-4 h-4 rounded flex items-center justify-center text-[10px] border ${
+                  className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] border ${
                     layer.visible
-                      ? 'border-sky-500/60 text-sky-300 bg-sky-500/15'
-                      : 'border-zinc-700 text-zinc-600'
+                      ? 'border-[var(--ink-primary)] text-[var(--ink-primary)]'
+                      : 'border-[var(--border-hairline)] text-[var(--ink-muted)]'
                   }`}
                 >
                   {layer.visible ? '●' : '○'}
                 </button>
-                <span className="truncate font-medium">{layer.name}</span>
+                <span className="truncate font-mono text-[11px]">{layer.name}</span>
               </div>
 
               <div className="flex items-center gap-1 shrink-0">
@@ -81,7 +81,7 @@ export function LayerList() {
                     e.stopPropagation();
                     moveLayer(index, index - 1);
                   }}
-                  className="px-1 text-[10px] text-zinc-500 hover:text-zinc-200 disabled:opacity-30"
+                  className="px-1.5 py-1 text-[11px] text-[var(--ink-muted)] hover:text-[var(--ink-primary)] disabled:opacity-30"
                 >
                   ↓
                 </button>
@@ -93,7 +93,7 @@ export function LayerList() {
                     e.stopPropagation();
                     moveLayer(index, index + 1);
                   }}
-                  className="px-1 text-[10px] text-zinc-500 hover:text-zinc-200 disabled:opacity-30"
+                  className="px-1.5 py-1 text-[11px] text-[var(--ink-muted)] hover:text-[var(--ink-primary)] disabled:opacity-30"
                 >
                   ↑
                 </button>
@@ -105,7 +105,7 @@ export function LayerList() {
                     e.stopPropagation();
                     removeLayer(layer.id);
                   }}
-                  className="px-1 text-[10px] text-zinc-500 hover:text-rose-400 disabled:opacity-30"
+                  className="px-1.5 py-1 text-[11px] text-[var(--ink-muted)] hover:text-rose-500 disabled:opacity-30"
                 >
                   ✕
                 </button>
@@ -116,23 +116,23 @@ export function LayerList() {
       </div>
 
       {selectedLayer && (
-        <div className="grid grid-cols-3 gap-1.5 pt-1">
+        <div className="grid grid-cols-2 gap-1.5 pt-1">
           <Select.Root
             value={selectedLayer.blendMode}
             onValueChange={(v) => setLayerBlendMode(selectedLayer.id, v as BlendMode)}
           >
-            <Select.Trigger className="flex items-center justify-between px-2 py-1 rounded bg-studio-surface border border-studio-border text-[11px] text-zinc-200 outline-none focus:border-sky-500">
+            <Select.Trigger className="min-h-[34px] flex items-center justify-between px-2 py-1 rounded-md bg-[var(--bg-elevated)] border border-[var(--border-strong)] font-mono text-[10px] uppercase text-[var(--ink-primary)] outline-none">
               <Select.Value />
-              <Select.Icon className="text-zinc-500 text-[9px]">▾</Select.Icon>
+              <Select.Icon className="text-[var(--ink-muted)] text-[9px]">▾</Select.Icon>
             </Select.Trigger>
             <Select.Portal>
-              <Select.Content className="z-50 overflow-hidden rounded-lg bg-zinc-900 border border-zinc-700 shadow-xl">
+              <Select.Content className="z-50 overflow-hidden rounded-md bg-[var(--bg-elevated)] border border-[var(--border-strong)] shadow-xl">
                 <Select.Viewport className="p-1">
                   {(['normal', 'multiply', 'screen', 'overlay'] as const).map((m) => (
                     <Select.Item
                       key={m}
                       value={m}
-                      className="px-2 py-1 rounded text-xs text-zinc-200 cursor-pointer outline-none data-[highlighted]:bg-zinc-800 data-[highlighted]:text-sky-300 capitalize"
+                      className="px-2 py-1.5 rounded text-xs font-mono uppercase text-[var(--ink-primary)] cursor-pointer outline-none data-[highlighted]:bg-[var(--bg-surface)]"
                     >
                       <Select.ItemText>{m}</Select.ItemText>
                     </Select.Item>
@@ -146,12 +146,12 @@ export function LayerList() {
             value={selectedLayer.scope}
             onValueChange={(v) => setLayerScope(selectedLayer.id, v as EffectScope)}
           >
-            <Select.Trigger className="flex items-center justify-between px-2 py-1 rounded bg-studio-surface border border-studio-border text-[11px] text-zinc-200 outline-none focus:border-sky-500">
+            <Select.Trigger className="min-h-[34px] flex items-center justify-between px-2 py-1 rounded-md bg-[var(--bg-elevated)] border border-[var(--border-strong)] font-mono text-[10px] uppercase text-[var(--ink-primary)] outline-none">
               <Select.Value />
-              <Select.Icon className="text-zinc-500 text-[9px]">▾</Select.Icon>
+              <Select.Icon className="text-[var(--ink-muted)] text-[9px]">▾</Select.Icon>
             </Select.Trigger>
             <Select.Portal>
-              <Select.Content className="z-50 overflow-hidden rounded-lg bg-zinc-900 border border-zinc-700 shadow-xl">
+              <Select.Content className="z-50 overflow-hidden rounded-md bg-[var(--bg-elevated)] border border-[var(--border-strong)] shadow-xl">
                 <Select.Viewport className="p-1">
                   {(
                     [
@@ -164,7 +164,7 @@ export function LayerList() {
                     <Select.Item
                       key={opt.value}
                       value={opt.value}
-                      className="px-2 py-1 rounded text-xs text-zinc-200 cursor-pointer outline-none data-[highlighted]:bg-zinc-800 data-[highlighted]:text-sky-300"
+                      className="px-2 py-1.5 rounded text-xs font-mono uppercase text-[var(--ink-primary)] cursor-pointer outline-none data-[highlighted]:bg-[var(--bg-surface)]"
                     >
                       <Select.ItemText>{opt.label}</Select.ItemText>
                     </Select.Item>
@@ -174,9 +174,9 @@ export function LayerList() {
             </Select.Portal>
           </Select.Root>
 
-          <div className="flex flex-col justify-center px-2 py-1 rounded bg-studio-surface border border-studio-border">
-            <div className="flex justify-between text-[10px] font-mono text-zinc-400 mb-1">
-              <span>OP</span>
+          <div className="col-span-2 flex flex-col justify-center px-2.5 py-2 rounded-md bg-[var(--bg-surface)] border border-[var(--border-hairline)]">
+            <div className="flex justify-between font-mono text-[10px] text-[var(--ink-secondary)] mb-1.5">
+              <span>OPACITY</span>
               <span>{Math.round(selectedLayer.opacity * 100)}%</span>
             </div>
             <Slider.Root
@@ -186,12 +186,12 @@ export function LayerList() {
               value={[Math.round(selectedLayer.opacity * 100)]}
               onPointerDown={() => commitHistorySnapshot()}
               onValueChange={([v]) => setLayerOpacity(selectedLayer.id, v / 100, false)}
-              className="relative flex items-center select-none touch-none w-full h-3 cursor-pointer"
+              className="relative flex items-center select-none touch-none w-full h-4 cursor-pointer"
             >
-              <Slider.Track className="bg-zinc-700 relative grow rounded-full h-1">
-                <Slider.Range className="absolute bg-sky-400 rounded-full h-full" />
+              <Slider.Track className="bg-[var(--border-hairline)] relative grow rounded-full h-[2px]">
+                <Slider.Range className="absolute bg-[var(--ink-primary)] rounded-full h-full" />
               </Slider.Track>
-              <Slider.Thumb className="block w-3 h-3 bg-zinc-100 border border-zinc-950 rounded-full shadow focus:outline-none focus:ring-2 focus:ring-sky-400" />
+              <Slider.Thumb className="block w-3 h-3 bg-[var(--ink-primary)] border border-[var(--bg-page)] rounded-full shadow focus:outline-none focus:ring-2 focus:ring-[var(--accent)]" />
             </Slider.Root>
           </div>
         </div>
