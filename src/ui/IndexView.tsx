@@ -1,3 +1,5 @@
+import Lenis from 'lenis';
+import 'lenis/dist/lenis.css';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { getEffectPreviewUrl } from '../catalog/previewGenerator';
 import { TOOL_CATALOG, type ToolCatalogItem } from '../catalog/toolCatalog';
@@ -35,6 +37,21 @@ export function IndexView({ onOpenTool }: IndexViewProps) {
   const previewRef = useRef<HTMLDivElement | null>(null);
   const targetPosRef = useRef({ x: 0, y: 0 });
   const currentPosRef = useRef({ x: 0, y: 0 });
+
+  // Smooth scrolling on the home page only; destroyed on unmount so StudioView stays untouched.
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      return;
+    }
+    const lenis = new Lenis({
+      autoRaf: true,
+      smoothWheel: true,
+      lerp: 0.1,
+    });
+    return () => {
+      lenis.destroy();
+    };
+  }, []);
 
   // Pre-generate real previews for live effects so hover reveal is immediate.
   useEffect(() => {

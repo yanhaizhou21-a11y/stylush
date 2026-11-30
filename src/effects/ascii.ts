@@ -27,6 +27,10 @@ export interface AsciiParams extends Record<string, unknown> {
   palette: AsciiPalette;
   dither: AsciiDither;
   contrast: number;
+  brightness: number;
+  saturation: number;
+  edgeBoost: number;
+  photoBleed: number;
   shadowCutoff: number;
   invert: boolean;
   fgColor: string;
@@ -41,13 +45,17 @@ export interface AsciiParams extends Record<string, unknown> {
 export const ASCII_DEFAULTS: AsciiParams = {
   cellSize: 10,
   charset: 'ascii',
-  palette: 'mono',
+  palette: 'source',
   dither: 'none',
   contrast: 120,
+  brightness: 0,
+  saturation: 115,
+  edgeBoost: 25,
+  photoBleed: 22,
   shadowCutoff: 0,
-  invert: false,
-  fgColor: '#18181b',
-  bgColor: '#f4f4f0',
+  invert: true,
+  fgColor: '#f4f4f0',
+  bgColor: '#09090b',
   scanlines: 0,
   curvature: 0,
   bloom: 0,
@@ -61,9 +69,9 @@ export const ASCII_SCHEMA: ParamSchema<AsciiParams> = {
     group: 'Matrix',
     label: 'Character Mode',
     options: [
-      { value: 'ascii', label: 'ASCII Characters (.:-=+*#%@)' },
-      { value: 'blocks', label: 'Block Shading (░▒▓█)' },
-      { value: 'mixed', label: 'Mixed Glyphs (.·:░-+=▒*#%▓█)' },
+      { value: 'ascii', label: 'ASCII Characters (20-Step Calibrated)' },
+      { value: 'blocks', label: 'Block Shading (Gapless ░▒▓█)' },
+      { value: 'mixed', label: 'Mixed Glyphs (.·:;-+=*#%░▒▓█)' },
       { value: 'dots', label: 'Dot Matrix (·•●◉)' },
       { value: 'braille', label: 'Braille 2×4 HD (⠀⠁⠃⠇⠿⣿)' },
       { value: 'minimal', label: 'Minimal Punctuation (.:/X#)' },
@@ -98,6 +106,42 @@ export const ASCII_SCHEMA: ParamSchema<AsciiParams> = {
     step: 5,
     unit: '%',
   },
+  brightness: {
+    type: 'slider',
+    group: 'Matrix',
+    label: 'Brightness',
+    min: -50,
+    max: 50,
+    step: 2,
+    unit: '%',
+  },
+  saturation: {
+    type: 'slider',
+    group: 'Matrix',
+    label: 'Color Saturation',
+    min: 0,
+    max: 200,
+    step: 5,
+    unit: '%',
+  },
+  edgeBoost: {
+    type: 'slider',
+    group: 'Matrix',
+    label: 'Edge Detail',
+    min: 0,
+    max: 100,
+    step: 5,
+    unit: '%',
+  },
+  photoBleed: {
+    type: 'slider',
+    group: 'Matrix',
+    label: 'Photo Bleed / Cell BG',
+    min: 0,
+    max: 100,
+    step: 2,
+    unit: '%',
+  },
   shadowCutoff: {
     type: 'slider',
     group: 'Matrix',
@@ -110,15 +154,15 @@ export const ASCII_SCHEMA: ParamSchema<AsciiParams> = {
   invert: {
     type: 'toggle',
     group: 'Matrix',
-    label: 'Invert Density Ramp',
+    label: 'Bright = Dense Glyphs',
   },
   palette: {
     type: 'select',
     group: 'Palette & Ink',
     label: 'Color Palette',
     options: [
-      { value: 'mono', label: 'Mono Custom Ink' },
       { value: 'source', label: 'Source True Color' },
+      { value: 'mono', label: 'Mono Custom Ink' },
       { value: 'terminal', label: 'Phosphor Terminal' },
       { value: 'c64', label: 'Commodore 64 (16-Color)' },
       { value: 'pico8', label: 'PICO-8 (16-Color)' },
@@ -132,8 +176,8 @@ export const ASCII_SCHEMA: ParamSchema<AsciiParams> = {
     label: 'Glyph Color',
     visibleWhen: (p) => p.palette === 'mono',
     swatches: [
+      { value: '#f4f4f0', label: 'WARM' },
       { value: '#18181b', label: 'INK' },
-      { value: '#fafafa', label: 'WHITE' },
       { value: '#38bdf8', label: 'SKY' },
       { value: '#22c55e', label: 'PHOSPHOR' },
     ],
@@ -144,8 +188,8 @@ export const ASCII_SCHEMA: ParamSchema<AsciiParams> = {
     label: 'Background Color',
     visibleWhen: (p) => p.palette === 'mono' || p.palette === 'source',
     swatches: [
-      { value: '#f4f4f0', label: 'WARM' },
       { value: '#09090b', label: 'VOID' },
+      { value: '#f4f4f0', label: 'WARM' },
       { value: '#ffffff', label: 'WHITE' },
       { value: '#18181b', label: 'ZINC' },
     ],
@@ -207,16 +251,20 @@ export const ASCII_PRESETS: ReadonlyArray<EffectPreset<AsciiParams>> = [
       palette: 'mono',
       dither: 'none',
       cellSize: 9,
-      contrast: 155,
-      shadowCutoff: 8,
+      contrast: 150,
+      brightness: 4,
+      saturation: 0,
+      edgeBoost: 35,
+      photoBleed: 16,
+      shadowCutoff: 6,
       invert: true,
       fgColor: '#f4f4f0',
       bgColor: '#09090b',
       scanlines: 0,
       curvature: 0,
       bloom: 10,
-      grain: 45,
-      vignette: 65,
+      grain: 40,
+      vignette: 60,
     },
   },
   {
@@ -228,7 +276,11 @@ export const ASCII_PRESETS: ReadonlyArray<EffectPreset<AsciiParams>> = [
       palette: 'c64',
       dither: 'bayer8',
       cellSize: 10,
-      contrast: 115,
+      contrast: 118,
+      brightness: 4,
+      saturation: 120,
+      edgeBoost: 20,
+      photoBleed: 30,
       shadowCutoff: 0,
       invert: true,
       scanlines: 15,
@@ -247,7 +299,11 @@ export const ASCII_PRESETS: ReadonlyArray<EffectPreset<AsciiParams>> = [
       palette: 'pico8',
       dither: 'bayer8',
       cellSize: 9,
-      contrast: 110,
+      contrast: 115,
+      brightness: 4,
+      saturation: 120,
+      edgeBoost: 25,
+      photoBleed: 26,
       shadowCutoff: 0,
       invert: true,
       scanlines: 0,
@@ -266,12 +322,16 @@ export const ASCII_PRESETS: ReadonlyArray<EffectPreset<AsciiParams>> = [
       palette: 'blueprint',
       dither: 'none',
       cellSize: 8,
-      contrast: 130,
-      shadowCutoff: 12,
+      contrast: 135,
+      brightness: 6,
+      saturation: 100,
+      edgeBoost: 55,
+      photoBleed: 18,
+      shadowCutoff: 8,
       invert: true,
       scanlines: 0,
       curvature: 0,
-      bloom: 10,
+      bloom: 12,
       grain: 0,
       vignette: 15,
     },
@@ -285,14 +345,18 @@ export const ASCII_PRESETS: ReadonlyArray<EffectPreset<AsciiParams>> = [
       palette: 'terminal',
       dither: 'none',
       cellSize: 9,
-      contrast: 130,
-      shadowCutoff: 6,
+      contrast: 135,
+      brightness: 4,
+      saturation: 100,
+      edgeBoost: 30,
+      photoBleed: 18,
+      shadowCutoff: 4,
       invert: true,
       scanlines: 55,
-      curvature: 35,
+      curvature: 30,
       bloom: 45,
       grain: 15,
-      vignette: 40,
+      vignette: 35,
     },
   },
   {
@@ -304,7 +368,11 @@ export const ASCII_PRESETS: ReadonlyArray<EffectPreset<AsciiParams>> = [
       palette: 'vintage',
       dither: 'hlines',
       cellSize: 10,
-      contrast: 120,
+      contrast: 125,
+      brightness: 4,
+      saturation: 105,
+      edgeBoost: 25,
+      photoBleed: 24,
       shadowCutoff: 4,
       invert: true,
       scanlines: 0,
@@ -324,7 +392,11 @@ export const ASCII_PRESETS: ReadonlyArray<EffectPreset<AsciiParams>> = [
       dither: 'bayer8',
       cellSize: 10,
       contrast: 125,
-      shadowCutoff: 8,
+      brightness: 4,
+      saturation: 120,
+      edgeBoost: 35,
+      photoBleed: 18,
+      shadowCutoff: 6,
       invert: true,
       bgColor: '#09090b',
       scanlines: 0,
@@ -342,8 +414,12 @@ export const ASCII_PRESETS: ReadonlyArray<EffectPreset<AsciiParams>> = [
       charset: 'ascii',
       palette: 'mono',
       dither: 'none',
-      cellSize: 10,
-      contrast: 120,
+      cellSize: 9,
+      contrast: 125,
+      brightness: 0,
+      saturation: 0,
+      edgeBoost: 30,
+      photoBleed: 18,
       shadowCutoff: 0,
       invert: false,
       fgColor: '#18181b',
@@ -357,10 +433,9 @@ export const ASCII_PRESETS: ReadonlyArray<EffectPreset<AsciiParams>> = [
   },
 ];
 
-const CHARSETS: Readonly<Record<Exclude<AsciiCharset, 'braille'>, string>> = {
-  ascii: ' .:-=+*#%@',
-  blocks: ' ░▒▓█',
-  mixed: ' .·:░-+=▒*#%▓█',
+const CHARSETS: Readonly<Record<Exclude<AsciiCharset, 'braille' | 'blocks'>, string>> = {
+  ascii: " .'`:-~+=*xX%#&8@MW$",
+  mixed: ' .·:;-+=*#%░▒▓█',
   dots: ' .·•●◉',
   minimal: ' .:/X#',
   binary: ' 01',
@@ -372,26 +447,28 @@ function getGlyphAtlas(charsetKey: AsciiCharset): {
   atlas: OffscreenCanvas;
   count: number;
 } {
-  const effectiveKey: Exclude<AsciiCharset, 'braille'> =
-    charsetKey === 'braille' ? 'ascii' : charsetKey;
+  const effectiveKey: Exclude<AsciiCharset, 'braille' | 'blocks'> =
+    charsetKey === 'braille' || charsetKey === 'blocks' ? 'ascii' : charsetKey;
   const ramp = CHARSETS[effectiveKey];
   const count = ramp.length;
   const cached = atlasCache.get(effectiveKey);
   if (cached) return { atlas: cached, count };
 
-  const glyphSize = 32;
-  const canvas = new OffscreenCanvas(glyphSize * count, glyphSize);
+  // Tight 0.625 monospace cell aspect (20x32) so characters pack cleanly without horizontal gaps
+  const glyphW = 20;
+  const glyphH = 32;
+  const canvas = new OffscreenCanvas(glyphW * count, glyphH);
   const ctx = canvas.getContext('2d');
   if (ctx) {
     ctx.fillStyle = '#000000';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.fillStyle = '#ffffff';
-    ctx.font = '600 24px "JetBrains Mono", monospace';
+    ctx.font = '600 26px "JetBrains Mono", monospace';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
 
     for (let i = 0; i < count; i++) {
-      ctx.fillText(ramp[i], i * glyphSize + glyphSize * 0.5, glyphSize * 0.52);
+      ctx.fillText(ramp[i], i * glyphW + glyphW * 0.5, glyphH * 0.53);
     }
   }
 
@@ -413,12 +490,16 @@ uniform vec2 u_resolution;
 
 uniform float u_cellSize;
 uniform float u_glyphCount;
-uniform float u_isBraille;
-uniform float u_palette; // 0=mono, 1=source, 2=terminal, 3=c64, 4=pico8, 5=blueprint, 6=vintage
-uniform float u_dither;  // 0=none, 1=bayer8, 2=hlines
+uniform float u_renderMode; // 0=atlas, 1=blocks, 2=braille
+uniform float u_palette;    // 0=mono, 1=source, 2=terminal, 3=c64, 4=pico8, 5=blueprint, 6=vintage
+uniform float u_dither;     // 0=none, 1=bayer8, 2=hlines
 uniform vec3 u_fgColor;
 uniform vec3 u_bgColor;
 uniform float u_contrast;
+uniform float u_brightness;
+uniform float u_saturation;
+uniform float u_edgeBoost;
+uniform float u_photoBleed;
 uniform float u_shadowCutoff;
 uniform float u_invert;
 uniform float u_scanlines;
@@ -438,7 +519,6 @@ float bayer8(vec2 p) {
   int x = int(mod(p.x, 8.0));
   int y = int(mod(p.y, 8.0));
   int idx = 0;
-  // Recursive 8x8 Bayer value via bit interleaving
   for (int b = 0; b < 3; b++) {
     int xb = (x >> (2 - b)) & 1;
     int yb = (y >> (2 - b)) & 1;
@@ -446,6 +526,39 @@ float bayer8(vec2 p) {
     idx = idx * 4 + q;
   }
   return (float(idx) + 0.5) / 64.0;
+}
+
+vec3 adjustColor(vec3 c) {
+  c = clamp(c + u_brightness, 0.0, 1.0);
+  c = clamp((c - 0.5) * u_contrast + 0.5, 0.0, 1.0);
+  float l = dot(c, vec3(0.299, 0.587, 0.114));
+  return clamp(mix(vec3(l), c, u_saturation), 0.0, 1.0);
+}
+
+vec3 sampleBox4(vec2 cellIdx, vec2 cellDim) {
+  vec2 uv00 = clamp((cellIdx + vec2(0.25, 0.25)) * cellDim / u_resolution, 0.0, 1.0);
+  vec2 uv10 = clamp((cellIdx + vec2(0.75, 0.25)) * cellDim / u_resolution, 0.0, 1.0);
+  vec2 uv01 = clamp((cellIdx + vec2(0.25, 0.75)) * cellDim / u_resolution, 0.0, 1.0);
+  vec2 uv11 = clamp((cellIdx + vec2(0.75, 0.75)) * cellDim / u_resolution, 0.0, 1.0);
+  vec3 avg = (
+    texture(u_image, uv00).rgb +
+    texture(u_image, uv10).rgb +
+    texture(u_image, uv01).rgb +
+    texture(u_image, uv11).rgb
+  ) * 0.25;
+
+  if (u_edgeBoost > 0.001) {
+    vec2 centerUv = clamp((cellIdx + 0.5) * cellDim / u_resolution, 0.0, 1.0);
+    vec2 stepUv = cellDim / u_resolution;
+    vec3 nAvg = (
+      texture(u_image, clamp(centerUv + vec2(stepUv.x, 0.0), 0.0, 1.0)).rgb +
+      texture(u_image, clamp(centerUv - vec2(stepUv.x, 0.0), 0.0, 1.0)).rgb +
+      texture(u_image, clamp(centerUv + vec2(0.0, stepUv.y), 0.0, 1.0)).rgb +
+      texture(u_image, clamp(centerUv - vec2(0.0, stepUv.y), 0.0, 1.0)).rgb
+    ) * 0.25;
+    avg = clamp(avg + (avg - nAvg) * (u_edgeBoost * 1.4), 0.0, 1.0);
+  }
+  return adjustColor(avg);
 }
 
 vec3 nearestC64(vec3 c) {
@@ -539,15 +652,19 @@ void main() {
 
   vec2 clampedUv = clamp(uv, 0.0, 1.0);
   vec2 px = clampedUv * u_resolution;
-  vec2 cellIdx = floor(px / u_cellSize);
-  vec2 cellUv = fract(px / u_cellSize);
-  vec2 sampleUv = clamp((cellIdx + 0.5) * u_cellSize / u_resolution, 0.0, 1.0);
 
-  vec3 cellSrc = texture(u_image, sampleUv).rgb;
-  float rawLum = dot(cellSrc, vec3(0.299, 0.587, 0.114));
-  float lum = clamp((rawLum - 0.5) * u_contrast + 0.5, 0.0, 1.0);
+  // Tight monospace cell dimensions (0.625 aspect for text/braille, 1.0 for blocks)
+  int rMode = int(u_renderMode + 0.5);
+  vec2 cellDim = (rMode == 1)
+    ? vec2(u_cellSize, u_cellSize)
+    : vec2(max(3.0, u_cellSize * 0.625), u_cellSize);
 
-  // Apply optional dither offset
+  vec2 cellIdx = floor(px / cellDim);
+  vec2 cellUv = fract(px / cellDim);
+
+  vec3 cellSrc = sampleBox4(cellIdx, cellDim);
+  float lum = dot(cellSrc, vec3(0.299, 0.587, 0.114));
+
   float ditherBias = 0.0;
   if (u_dither > 0.5 && u_dither < 1.5) {
     ditherBias = (bayer8(cellIdx) - 0.5) * 0.24;
@@ -558,28 +675,44 @@ void main() {
 
   float glyphAlpha = 0.0;
 
-  if (u_isBraille > 0.5) {
+  if (rMode == 2) {
     // True 2x4 Braille sub-cell sampling
     vec2 subGrid = vec2(2.0, 4.0);
     vec2 subIdx = floor(cellUv * subGrid);
     vec2 subUv = fract(cellUv * subGrid);
     vec2 subSampleUv = clamp(
-      (cellIdx * u_cellSize + ((subIdx + 0.5) / subGrid) * u_cellSize) / u_resolution,
+      (cellIdx * cellDim + ((subIdx + 0.5) / subGrid) * cellDim) / u_resolution,
       0.0,
       1.0
     );
-    vec3 subSrc = texture(u_image, subSampleUv).rgb;
-    float subLum = clamp((dot(subSrc, vec3(0.299, 0.587, 0.114)) - 0.5) * u_contrast + 0.5, 0.0, 1.0);
+    vec3 subSrc = adjustColor(texture(u_image, subSampleUv).rgb);
+    float subLum = dot(subSrc, vec3(0.299, 0.587, 0.114));
     float subDither = (u_dither > 0.5) ? (bayer8(cellIdx * subGrid + subIdx) - 0.5) * 0.28 : 0.0;
     float activeLum = (u_invert > 0.5) ? subLum : (1.0 - subLum);
-    float dotOn = step(max(0.22, u_shadowCutoff), activeLum + subDither);
+    float dotOn = step(max(0.18, u_shadowCutoff), activeLum + subDither);
     float dist = length(subUv - 0.5);
-    float circle = 1.0 - smoothstep(0.28, 0.42, dist);
-    glyphAlpha = dotOn * circle;
-  } else {
+    glyphAlpha = dotOn * (1.0 - smoothstep(0.28, 0.42, dist));
+  } else if (rMode == 1) {
+    // Procedural 100% gapless 5-level shade blocks (empty, 25%, 50%, 75%, solid)
     float lumDithered = clamp(lum + ditherBias, 0.0, 1.0);
     float density = (u_invert > 0.5) ? lumDithered : (1.0 - lumDithered);
-    if (rawLum < u_shadowCutoff) {
+    if (lum < u_shadowCutoff) {
+      density = 0.0;
+    }
+    int level = int(clamp(floor(density * 5.0), 0.0, 4.0));
+    vec2 sub = floor(cellUv * 4.0);
+    float checker2 = mod(sub.x + sub.y, 2.0);
+    float checker4 = (mod(sub.x, 2.0) == 0.0 && mod(sub.y, 2.0) == 0.0) ? 1.0 : 0.0;
+    if (level == 0) glyphAlpha = 0.0;
+    else if (level == 1) glyphAlpha = checker4;
+    else if (level == 2) glyphAlpha = checker2;
+    else if (level == 3) glyphAlpha = 1.0 - checker4;
+    else glyphAlpha = 1.0;
+  } else {
+    // Tight 0.625 atlas glyphs
+    float lumDithered = clamp(lum + ditherBias, 0.0, 1.0);
+    float density = (u_invert > 0.5) ? lumDithered : (1.0 - lumDithered);
+    if (lum < u_shadowCutoff) {
       density = 0.0;
     }
     float gIdx = clamp(floor(density * u_glyphCount), 0.0, u_glyphCount - 1.0);
@@ -593,50 +726,48 @@ void main() {
   int palMode = int(u_palette + 0.5);
 
   if (palMode == 1) {
-    // source
     fg = cellSrc;
   } else if (palMode == 2) {
-    // terminal
     fg = vec3(0.18, 0.96, 0.45);
     bg = vec3(0.025, 0.045, 0.035);
   } else if (palMode == 3) {
-    // c64
     fg = nearestC64(clamp(cellSrc + ditherBias, 0.0, 1.0));
     bg = vec3(0.06, 0.06, 0.14);
   } else if (palMode == 4) {
-    // pico8
     fg = nearestPico8(clamp(cellSrc + ditherBias, 0.0, 1.0));
     bg = vec3(0.08, 0.10, 0.18);
   } else if (palMode == 5) {
-    // blueprint
     bg = vec3(0.043, 0.118, 0.231);
-    fg = mix(vec3(0.35, 0.72, 0.96), vec3(0.90, 0.97, 1.0), lum);
+    fg = mix(vec3(0.35, 0.72, 0.96), vec3(0.92, 0.98, 1.0), lum);
   } else if (palMode == 6) {
-    // vintage
     bg = vec3(0.12, 0.10, 0.08);
     fg = vintageTone(cellSrc, lum);
   }
 
-  vec3 outRgb = mix(bg, fg, glyphAlpha);
+  // Subtle tonal shading on mono/terminal/blueprint/vintage inks so midtones stay legible
+  if (palMode != 1 && palMode != 3 && palMode != 4) {
+    float shade = (u_invert > 0.5) ? (0.35 + 0.65 * lum) : (0.35 + 0.65 * (1.0 - lum));
+    fg = mix(bg, fg, shade);
+  }
 
-  // Phosphor bloom
+  // Photo Bleed / Cell Background tint so original photo reads cleanly underneath glyphs
+  vec3 cellBg = mix(bg, cellSrc * 0.42 + bg * 0.15, u_photoBleed);
+  vec3 outRgb = mix(cellBg, fg, glyphAlpha);
+
   if (u_bloom > 0.001) {
     outRgb += fg * glyphAlpha * u_bloom * 0.45;
   }
 
-  // CRT scanlines
   if (u_scanlines > 0.001) {
     float scan = 0.5 + 0.5 * sin(px.y * 3.14159 * 0.95);
     outRgb *= 1.0 - u_scanlines * 0.42 * scan;
   }
 
-  // Film grain
   if (u_grain > 0.001) {
     float n = (hash12(px) - 0.5) * u_grain * 0.28;
     outRgb += n;
   }
 
-  // Vignette
   if (u_vignette > 0.001) {
     float d = length(clampedUv - 0.5) * 1.4142;
     float vig = smoothstep(0.45, 1.15, d);
@@ -661,6 +792,9 @@ export const asciiEffect: Effect<AsciiParams> = {
   render(ctx: EffectContext<AsciiParams>): void {
     const { params } = ctx;
     const { atlas, count } = getGlyphAtlas(params.charset);
+
+    const renderModeIdx =
+      params.charset === 'blocks' ? 1 : params.charset === 'braille' ? 2 : 0;
 
     const paletteIdx =
       params.palette === 'mono'
@@ -691,12 +825,16 @@ export const asciiEffect: Effect<AsciiParams> = {
       uniforms: {
         u_cellSize: params.cellSize,
         u_glyphCount: count,
-        u_isBraille: params.charset === 'braille' ? 1 : 0,
+        u_renderMode: renderModeIdx,
         u_palette: paletteIdx,
         u_dither: ditherIdx,
         u_fgColor: hexToRgb01(params.fgColor),
         u_bgColor: hexToRgb01(params.bgColor),
         u_contrast: params.contrast / 100,
+        u_brightness: params.brightness / 100,
+        u_saturation: params.saturation / 100,
+        u_edgeBoost: params.edgeBoost / 100,
+        u_photoBleed: params.photoBleed / 100,
         u_shadowCutoff: params.shadowCutoff / 100,
         u_invert: params.invert ? 1 : 0,
         u_scanlines: params.scanlines / 100,
