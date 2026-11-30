@@ -2,11 +2,13 @@ import type { Effect } from '../core/types';
 import { asciiEffect } from './ascii';
 import { chromeTypeEffect } from './chromeType';
 import { contourEffect } from './contour';
+import { depthHeadlineEffect } from './depthHeadline';
 import { dieCutEffect } from './dieCut';
 import { ditherEffect } from './dither';
 import { duotoneEffect } from './duotone';
 import { echoTunnelEffect } from './echoTunnel';
 import { edgeThermalEffect } from './edgeThermal';
+import { extrudeTypeEffect } from './extrudeType';
 import { fragmentSlitEffect } from './fragmentSlit';
 import { grainEffect } from './grain';
 import { halftoneEffect } from './halftone';
@@ -51,6 +53,8 @@ export const EFFECTS: Readonly<Record<string, RegisteredEffect>> = {
   [strokeRepeatEffect.id]: strokeRepeatEffect as unknown as RegisteredEffect,
   [typeWarpEffect.id]: typeWarpEffect as unknown as RegisteredEffect,
   [chromeTypeEffect.id]: chromeTypeEffect as unknown as RegisteredEffect,
+  [extrudeTypeEffect.id]: extrudeTypeEffect as unknown as RegisteredEffect,
+  [depthHeadlineEffect.id]: depthHeadlineEffect as unknown as RegisteredEffect,
 };
 
 export function getEffectById(id: string): RegisteredEffect | undefined {
