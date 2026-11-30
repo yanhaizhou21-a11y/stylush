@@ -13,8 +13,10 @@ import { kaleidoscopeEffect } from './kaleidoscope';
 import { lineScanEffect } from './lineScan';
 import { liquidWarpEffect } from './liquidWarp';
 import { pixelSortEffect } from './pixelSort';
+import { radialTypeEffect } from './radialType';
 import { rgbSplitEffect } from './rgbSplit';
 import { risographEffect } from './risograph';
+import { typeMaskEffect } from './typeMask';
 import { vhsXeroxEffect } from './vhsXerox';
 import { voronoiEffect } from './voronoi';
 
@@ -39,6 +41,8 @@ export const EFFECTS: Readonly<Record<string, RegisteredEffect>> = {
   [kaleidoscopeEffect.id]: kaleidoscopeEffect as unknown as RegisteredEffect,
   [edgeThermalEffect.id]: edgeThermalEffect as unknown as RegisteredEffect,
   [dieCutEffect.id]: dieCutEffect as unknown as RegisteredEffect,
+  [typeMaskEffect.id]: typeMaskEffect as unknown as RegisteredEffect,
+  [radialTypeEffect.id]: radialTypeEffect as unknown as RegisteredEffect,
 };
 
 export function getEffectById(id: string): RegisteredEffect | undefined {
