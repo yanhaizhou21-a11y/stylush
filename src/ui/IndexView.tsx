@@ -67,8 +67,8 @@ export function IndexView({ onOpenTool }: IndexViewProps) {
 
       const el = previewRef.current;
       if (el) {
-        const cardW = 256;
-        const cardH = 220;
+        const cardW = 224;
+        const cardH = 330;
         const pad = 16;
         const clampedX = Math.min(
           window.innerWidth - cardW - pad,
@@ -496,7 +496,7 @@ export function IndexView({ onOpenTool }: IndexViewProps) {
       {hoveredItem && (
         <div
           ref={previewRef}
-          className="hidden md:block fixed top-0 left-0 z-40 w-64 rounded-md border border-[var(--border-strong)] bg-[var(--bg-elevated)] shadow-2xl pointer-events-none overflow-hidden"
+          className="hidden md:block fixed top-0 left-0 z-40 w-56 rounded-md border border-[var(--border-strong)] bg-[var(--bg-elevated)] shadow-2xl pointer-events-none overflow-hidden"
           style={{ willChange: 'transform' }}
         >
           {hoveredItem.status === 'live' &&
@@ -506,7 +506,7 @@ export function IndexView({ onOpenTool }: IndexViewProps) {
               <img
                 src={previewUrls[hoveredItem.effectId]}
                 alt={`${hoveredItem.name} live preview`}
-                className="w-full h-44 object-cover block"
+                className="w-full aspect-[3/4] object-cover block"
               />
               <div className="px-2.5 py-2 border-t border-[var(--border-hairline)] flex items-center justify-between font-mono text-[10px]">
                 <span className="font-semibold text-[var(--ink-primary)]">

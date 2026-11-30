@@ -23,18 +23,6 @@ function toCompositeOp(mode: BlendMode): GlobalCompositeOperation {
   }
 }
 
-let scratchCanvas: OffscreenCanvas | null = null;
-
-function getScratchCanvas(width: number, height: number): OffscreenCanvas {
-  if (!scratchCanvas) {
-    scratchCanvas = new OffscreenCanvas(width, height);
-  } else {
-    if (scratchCanvas.width !== width) scratchCanvas.width = width;
-    if (scratchCanvas.height !== height) scratchCanvas.height = height;
-  }
-  return scratchCanvas;
-}
-
 /**
  * Renders the full non-destructive layer stack onto `out` (OffscreenCanvas).
  * Safe for both main thread and Web Worker execution.
@@ -83,7 +71,7 @@ export async function renderLayerStack({
     return;
   }
 
-  const scratch = getScratchCanvas(W, H);
+  const scratch = new OffscreenCanvas(W, H);
 
   for (let i = 0; i < visibleLayers.length; i++) {
     const layer = visibleLayers[i];
