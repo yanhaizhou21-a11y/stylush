@@ -72,8 +72,10 @@ export const TOOL_CATALOG: ReadonlyArray<ToolCatalogItem> = [
     name: 'RGB SPLIT',
     makes: 'chromatic channel aberration and radial fringe',
     kind: 'color',
-    status: 'planned',
+    status: 'live',
     phase: 2,
+    effectId: 'rgbSplit',
+    defaultDemo: 'crosswalk',
   },
   {
     id: 'duotone',
@@ -81,8 +83,10 @@ export const TOOL_CATALOG: ReadonlyArray<ToolCatalogItem> = [
     name: 'DUOTONE',
     makes: 'two-ink gradient maps and tonal posterization',
     kind: 'color',
-    status: 'planned',
+    status: 'live',
     phase: 2,
+    effectId: 'duotone',
+    defaultDemo: 'botanical',
   },
   {
     id: 'risograph',

@@ -1,8 +1,10 @@
 import type { Effect } from '../core/types';
 import { ditherEffect } from './dither';
+import { duotoneEffect } from './duotone';
 import { fragmentSlitEffect } from './fragmentSlit';
 import { halftoneEffect } from './halftone';
 import { inlineCutoutEffect } from './inlineCutout';
+import { rgbSplitEffect } from './rgbSplit';
 
 export type RegisteredEffect = Effect<Record<string, unknown>>;
 
@@ -11,6 +13,8 @@ export const EFFECTS: Readonly<Record<string, RegisteredEffect>> = {
   [inlineCutoutEffect.id]: inlineCutoutEffect as unknown as RegisteredEffect,
   [halftoneEffect.id]: halftoneEffect as unknown as RegisteredEffect,
   [ditherEffect.id]: ditherEffect as unknown as RegisteredEffect,
+  [rgbSplitEffect.id]: rgbSplitEffect as unknown as RegisteredEffect,
+  [duotoneEffect.id]: duotoneEffect as unknown as RegisteredEffect,
 };
 
 export function getEffectById(id: string): RegisteredEffect | undefined {
