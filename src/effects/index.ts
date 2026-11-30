@@ -1,5 +1,6 @@
 import type { Effect } from '../core/types';
 import { asciiEffect } from './ascii';
+import { chromeTypeEffect } from './chromeType';
 import { contourEffect } from './contour';
 import { dieCutEffect } from './dieCut';
 import { ditherEffect } from './dither';
@@ -19,6 +20,7 @@ import { rgbSplitEffect } from './rgbSplit';
 import { risographEffect } from './risograph';
 import { strokeRepeatEffect } from './strokeRepeat';
 import { typeMaskEffect } from './typeMask';
+import { typeWarpEffect } from './typeWarp';
 import { vhsXeroxEffect } from './vhsXerox';
 import { voronoiEffect } from './voronoi';
 
@@ -47,6 +49,8 @@ export const EFFECTS: Readonly<Record<string, RegisteredEffect>> = {
   [radialTypeEffect.id]: radialTypeEffect as unknown as RegisteredEffect,
   [echoTunnelEffect.id]: echoTunnelEffect as unknown as RegisteredEffect,
   [strokeRepeatEffect.id]: strokeRepeatEffect as unknown as RegisteredEffect,
+  [typeWarpEffect.id]: typeWarpEffect as unknown as RegisteredEffect,
+  [chromeTypeEffect.id]: chromeTypeEffect as unknown as RegisteredEffect,
 };
 
 export function getEffectById(id: string): RegisteredEffect | undefined {
