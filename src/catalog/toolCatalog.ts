@@ -151,8 +151,10 @@ export const TOOL_CATALOG: ReadonlyArray<ToolCatalogItem> = [
     name: 'CONTOUR',
     makes: 'topographic elevation lines from luminance',
     kind: 'distort',
-    status: 'planned',
+    status: 'live',
     phase: 3,
+    effectId: 'contour',
+    defaultDemo: 'botanical',
   },
   {
     id: 'lineScan',
@@ -160,8 +162,10 @@ export const TOOL_CATALOG: ReadonlyArray<ToolCatalogItem> = [
     name: 'LINE SCAN',
     makes: 'stacked oscilloscope ridges and hatching',
     kind: 'distort',
-    status: 'planned',
+    status: 'live',
     phase: 3,
+    effectId: 'lineScan',
+    defaultDemo: 'crosswalk',
   },
   {
     id: 'voronoi',

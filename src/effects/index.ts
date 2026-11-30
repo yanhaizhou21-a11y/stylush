@@ -1,11 +1,13 @@
 import type { Effect } from '../core/types';
 import { asciiEffect } from './ascii';
+import { contourEffect } from './contour';
 import { ditherEffect } from './dither';
 import { duotoneEffect } from './duotone';
 import { fragmentSlitEffect } from './fragmentSlit';
 import { grainEffect } from './grain';
 import { halftoneEffect } from './halftone';
 import { inlineCutoutEffect } from './inlineCutout';
+import { lineScanEffect } from './lineScan';
 import { liquidWarpEffect } from './liquidWarp';
 import { pixelSortEffect } from './pixelSort';
 import { rgbSplitEffect } from './rgbSplit';
@@ -27,6 +29,8 @@ export const EFFECTS: Readonly<Record<string, RegisteredEffect>> = {
   [asciiEffect.id]: asciiEffect as unknown as RegisteredEffect,
   [liquidWarpEffect.id]: liquidWarpEffect as unknown as RegisteredEffect,
   [vhsXeroxEffect.id]: vhsXeroxEffect as unknown as RegisteredEffect,
+  [contourEffect.id]: contourEffect as unknown as RegisteredEffect,
+  [lineScanEffect.id]: lineScanEffect as unknown as RegisteredEffect,
 };
 
 export function getEffectById(id: string): RegisteredEffect | undefined {
