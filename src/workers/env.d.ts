@@ -1,1 +1,6 @@
 /// <reference lib="webworker" />
+
+declare module '*.woff2?url' {
+  const src: string;
+  export default src;
+}

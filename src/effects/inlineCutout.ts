@@ -640,6 +640,7 @@ export const inlineCutoutEffect: Effect<InlineCutoutParams> = {
       baseCutouts = fallback.cutouts;
     }
 
+    const ct = computeCoverTransform(ctx.source.width, ctx.source.height, W, H, splitRatio);
     const cutouts = applyManualOverrides(
       baseCutouts,
       ctx.params.manualOverrides,
@@ -648,9 +649,11 @@ export const inlineCutoutEffect: Effect<InlineCutoutParams> = {
       W,
       H,
       splitRatio,
-    );
+    ).map((c) => ({
+      ...c,
+      ...posterRectToSourceRect(ct, c.rx, c.ry, c.rw, c.rh),
+    }));
 
-    const ct = computeCoverTransform(ctx.source.width, ctx.source.height, W, H, splitRatio);
     const splitY = ct.destY;
 
     outCtx.clearRect(0, 0, ctx.out.width, ctx.out.height);

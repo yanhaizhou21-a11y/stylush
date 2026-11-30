@@ -533,8 +533,20 @@ export const fragmentSlitEffect: Effect<FragmentSlitParams> = {
     const srcData = srcImageData.data;
 
     let cells: ReadonlyArray<MaskCell>;
-    if (ctx.mask && ctx.mask.algorithm === 'subdivision' && ctx.mask.width === W && ctx.mask.height === H) {
-      cells = ctx.mask.cells;
+    if (ctx.mask && ctx.mask.algorithm === 'subdivision') {
+      if (ctx.mask.width === W && ctx.mask.height === H) {
+        cells = ctx.mask.cells;
+      } else {
+        const sx = W / Math.max(1, ctx.mask.width);
+        const sy = H / Math.max(1, ctx.mask.height);
+        cells = ctx.mask.cells.map((c) => ({
+          ...c,
+          x: Math.floor(c.x * sx),
+          y: Math.floor(c.y * sy),
+          w: Math.ceil(c.w * sx),
+          h: Math.ceil(c.h * sy),
+        }));
+      }
     } else {
       const bgSample = samplePerimeterBgColor(srcData, W, H);
       const fallbackMask = runSubdivisionScan(srcData, W, H, bgSample, {

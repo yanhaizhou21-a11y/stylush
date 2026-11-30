@@ -2,13 +2,13 @@ import { useCallback, useEffect, useRef } from 'react';
 import { generateBotanicalDemo, generateCrosswalkDemo } from './core/demoImages';
 import { normalizeWorkingBitmap, resolveCanvasSize } from './core/layerStack';
 import { MaskProvider } from './core/maskProvider';
-import { renderLayerStack } from './core/renderer';
+import type { FragmentSlitParams } from './effects/fragmentSlit';
 import {
   ASPECT_MAP,
   parseTextTokens,
   type InlineCutoutParams,
 } from './effects/inlineCutout';
-import type { FragmentSlitParams } from './effects/fragmentSlit';
+import { exportCanvasPng } from './export/png';
 import { useStudioStore } from './state/studioStore';
 import { CanvasStage } from './ui/CanvasStage';
 import { Header, type ExportScale } from './ui/Header';
@@ -221,35 +221,30 @@ export function App() {
 
   const handleExportPng = useCallback(
     async (scale: ExportScale) => {
-      if (!masterSource) return;
-      const baseSize = resolveCanvasSize(
-        masterSource.width,
-        masterSource.height,
-        layers,
-      );
-      const out = new OffscreenCanvas(
-        baseSize.width * scale,
-        baseSize.height * scale,
-      );
-      await renderLayerStack({
-        source: masterSource,
-        layers,
-        masksByLayerId,
-        out,
-      });
-      const blob = await out.convertToBlob({ type: 'image/png' });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      const activeLayer = layers.find((l) => l.id === selectedLayerId) ?? layers[0];
-      link.download = `STYLUSH-${activeLayer?.seed ?? 4091}-${scale}x.png`;
-      link.href = url;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      URL.revokeObjectURL(url);
-      showToast(`Exported ${scale}× PNG`);
+      if (!masterSource || !workingSource) return;
+      try {
+        const baseSize = resolveCanvasSize(
+          workingSource.width,
+          workingSource.height,
+          layers,
+        );
+        const activeLayer = layers.find((l) => l.id === selectedLayerId) ?? layers[0];
+        await exportCanvasPng({
+          masterSource,
+          layers,
+          masksByLayerId,
+          baseWidth: baseSize.width,
+          baseHeight: baseSize.height,
+          scale,
+          filename: `STYLUSH-${activeLayer?.seed ?? 4091}-${scale}x.png`,
+        });
+        showToast(`Exported ${scale}× PNG`);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Export failed';
+        showToast(`Export failed: ${msg}`);
+      }
     },
-    [masterSource, layers, masksByLayerId, selectedLayerId, showToast],
+    [masterSource, workingSource, layers, masksByLayerId, selectedLayerId, showToast],
   );
 
   const selectedLayer = layers.find((l) => l.id === selectedLayerId) ?? layers[0];
