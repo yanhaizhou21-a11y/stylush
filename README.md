@@ -160,19 +160,19 @@ export const myEffect: Effect<MyParams> = {
 ## Getting Started
 
 ```bash
-npm install
-npm run dev
+bun install
+bun run dev
 ```
 
 ### Scripts
 
 | Command | Description |
 | --- | --- |
-| `npm run dev` | Start Vite development server |
-| `npm run build` | Run TypeScript check (`tsc -b`) and Vite production + PWA build |
-| `npm run preview` | Preview the production build locally |
-| `npm test` | Run the Vitest test suite once (`vitest run`) |
-| `npm run test:watch` | Run Vitest in watch mode |
+| `bun run dev` | Start Vite development server (on Bun) |
+| `bun run build` | Run TypeScript check (`tsc -b`) and Vite production + PWA build |
+| `bun run preview` | Preview the production build locally |
+| `bun run test` | Run the Vitest test suite once (`vitest run`) |
+| `bun run test:watch` | Run Vitest in watch mode |
 
 ---
 

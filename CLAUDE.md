@@ -32,13 +32,13 @@ docs/          ROADMAP.md
 ```
 
 ## Commands
-- `npm run dev` — start Vite dev server
-- `npm run build` — TypeScript project check (`tsc -b`) + Vite production build
-- `npm run preview` — preview production build locally
-- `npm test` — run Vitest suite once (`vitest run`)
-- `npm run test:watch` — run Vitest in watch mode
+- `bun run dev` — start Vite dev server
+- `bun run build` — TypeScript project check (`tsc -b`) + Vite production build
+- `bun run preview` — preview production build locally
+- `bun run test` — run Vitest suite once (`vitest run`)
+- `bun run test:watch` — run Vitest in watch mode
 
 ## Workflow
 - Commit one task per commit with message `phase1: <task>` (or current phase).
-- Run `npm run build` and `npm test` before every commit.
+- Run `bun run build` and `bun run test` before every commit.
 - Ask before adding any dependency not already in the approved stack.
