@@ -1,32 +1,46 @@
 import type { Effect, EffectContext, EffectPreset, ParamSchema } from '../core/types';
-import { hexToRgb01, runFragmentShader } from '../core/webgl2';
+import { hexToRgb01, runFragmentShader, type GlUniformValue } from '../core/webgl2';
 
 export type AsciiCharset =
   | 'ascii'
+  | 'dense70'
   | 'blocks'
   | 'mixed'
   | 'dots'
   | 'braille'
   | 'minimal'
-  | 'binary';
+  | 'binary'
+  | 'katakana'
+  | 'custom';
 
 export type AsciiPalette =
   | 'mono'
   | 'source'
   | 'terminal'
+  | 'amber'
   | 'c64'
   | 'pico8'
+  | 'gameboy'
   | 'blueprint'
-  | 'vintage';
+  | 'vintage'
+  | 'duotone';
 
 export type AsciiDither = 'none' | 'bayer8' | 'hlines';
+export type AsciiEdgeMode = 'off' | 'boost' | 'sobel-glyphs' | 'edges-only';
+export type AsciiGlyphWeight = 'regular' | 'bold';
 
 export interface AsciiParams extends Record<string, unknown> {
   cellSize: number;
+  cellAspect: number;
   charset: AsciiCharset;
+  customChars: string;
+  glyphWeight: AsciiGlyphWeight;
   palette: AsciiPalette;
   dither: AsciiDither;
+  edgeMode: AsciiEdgeMode;
+  edgeThreshold: number;
   contrast: number;
+  gamma: number;
   brightness: number;
   saturation: number;
   edgeBoost: number;
@@ -44,10 +58,16 @@ export interface AsciiParams extends Record<string, unknown> {
 
 export const ASCII_DEFAULTS: AsciiParams = {
   cellSize: 10,
+  cellAspect: 0.62,
   charset: 'ascii',
+  customChars: ' .:-=+*#%@',
+  glyphWeight: 'bold',
   palette: 'source',
   dither: 'none',
+  edgeMode: 'sobel-glyphs',
+  edgeThreshold: 28,
   contrast: 120,
+  gamma: 1.0,
   brightness: 0,
   saturation: 115,
   edgeBoost: 25,
@@ -64,129 +84,206 @@ export const ASCII_DEFAULTS: AsciiParams = {
 };
 
 export const ASCII_SCHEMA: ParamSchema<AsciiParams> = {
+  // Character & Grid
   charset: {
     type: 'select',
-    group: 'Matrix',
+    group: 'Character & Grid',
     label: 'Character Mode',
     options: [
-      { value: 'ascii', label: 'ASCII Characters (20-Step Calibrated)' },
-      { value: 'blocks', label: 'Block Shading (Gapless ░▒▓█)' },
+      { value: 'ascii', label: 'ASCII Standard (20-Step Calibrated)' },
+      { value: 'dense70', label: 'ASCII Dense (70-Step Photographic)' },
+      { value: 'blocks', label: 'Block Shading (Gapless)' },
       { value: 'mixed', label: 'Mixed Glyphs (.·:;-+=*#%░▒▓█)' },
       { value: 'dots', label: 'Dot Matrix (·•●◉)' },
-      { value: 'braille', label: 'Braille 2×4 HD (⠀⠁⠃⠇⠿⣿)' },
+      { value: 'braille', label: 'Braille 2x4 HD' },
       { value: 'minimal', label: 'Minimal Punctuation (.:/X#)' },
       { value: 'binary', label: 'Binary Matrix (0 1)' },
+      { value: 'katakana', label: 'Katakana Matrix' },
+      { value: 'custom', label: 'Custom Ramp' },
     ],
+  },
+  customChars: {
+    type: 'text',
+    group: 'Character & Grid',
+    label: 'Custom Ramp (Light to Dark)',
+    multiline: false,
+    placeholder: ' .:-=+*#%@',
+    visibleWhen: (p) => p.charset === 'custom',
   },
   cellSize: {
     type: 'slider',
-    group: 'Matrix',
+    group: 'Character & Grid',
     label: 'Glyph Cell Size',
     min: 4,
     max: 28,
     step: 1,
     unit: 'px',
   },
+  cellAspect: {
+    type: 'slider',
+    group: 'Character & Grid',
+    label: 'Cell Aspect',
+    min: 0.46,
+    max: 1.0,
+    step: 0.02,
+    format: (v) => v.toFixed(2),
+    visibleWhen: (p) => p.charset !== 'blocks',
+  },
+  glyphWeight: {
+    type: 'segmented',
+    group: 'Character & Grid',
+    label: 'Glyph Weight',
+    options: [
+      { value: 'regular', label: 'Regular' },
+      { value: 'bold', label: 'Bold' },
+    ],
+    visibleWhen: (p) => p.charset !== 'blocks' && p.charset !== 'braille',
+  },
+  invert: {
+    type: 'toggle',
+    group: 'Character & Grid',
+    label: 'Bright = Dense Glyphs',
+  },
+
+  // Tone & Edge Detection
+  edgeMode: {
+    type: 'segmented',
+    group: 'Tone & Edge Detection',
+    label: 'Edge Mode',
+    options: [
+      { value: 'off', label: 'Off' },
+      { value: 'boost', label: 'Boost' },
+      { value: 'sobel-glyphs', label: 'Sobel' },
+      { value: 'edges-only', label: 'Wire' },
+    ],
+  },
+  edgeThreshold: {
+    type: 'slider',
+    group: 'Tone & Edge Detection',
+    label: 'Edge Threshold',
+    min: 5,
+    max: 85,
+    step: 1,
+    unit: '%',
+    visibleWhen: (p) => p.edgeMode === 'sobel-glyphs' || p.edgeMode === 'edges-only',
+  },
+  edgeBoost: {
+    type: 'slider',
+    group: 'Tone & Edge Detection',
+    label: 'Edge Sharpness',
+    min: 0,
+    max: 100,
+    step: 5,
+    unit: '%',
+    visibleWhen: (p) => p.edgeMode === 'boost' || p.edgeMode === 'sobel-glyphs',
+  },
   dither: {
     type: 'segmented',
-    group: 'Matrix',
+    group: 'Tone & Edge Detection',
     label: 'Dither Mode',
     options: [
       { value: 'none', label: 'None' },
-      { value: 'bayer8', label: 'Bayer 8×8' },
+      { value: 'bayer8', label: 'Bayer 8x8' },
       { value: 'hlines', label: 'H-Lines' },
     ],
   },
   contrast: {
     type: 'slider',
-    group: 'Matrix',
+    group: 'Tone & Edge Detection',
     label: 'Luminance Contrast',
     min: 50,
     max: 220,
     step: 5,
     unit: '%',
   },
+  gamma: {
+    type: 'slider',
+    group: 'Tone & Edge Detection',
+    label: 'Gamma Curve',
+    min: 0.4,
+    max: 2.4,
+    step: 0.05,
+    format: (v) => v.toFixed(2),
+  },
   brightness: {
     type: 'slider',
-    group: 'Matrix',
+    group: 'Tone & Edge Detection',
     label: 'Brightness',
     min: -50,
     max: 50,
     step: 2,
     unit: '%',
   },
-  saturation: {
-    type: 'slider',
-    group: 'Matrix',
-    label: 'Color Saturation',
-    min: 0,
-    max: 200,
-    step: 5,
-    unit: '%',
-  },
-  edgeBoost: {
-    type: 'slider',
-    group: 'Matrix',
-    label: 'Edge Detail',
-    min: 0,
-    max: 100,
-    step: 5,
-    unit: '%',
-  },
-  photoBleed: {
-    type: 'slider',
-    group: 'Matrix',
-    label: 'Photo Bleed / Cell BG',
-    min: 0,
-    max: 100,
-    step: 2,
-    unit: '%',
-  },
   shadowCutoff: {
     type: 'slider',
-    group: 'Matrix',
+    group: 'Tone & Edge Detection',
     label: 'Shadow Cutoff',
     min: 0,
     max: 60,
     step: 2,
     unit: '%',
   },
-  invert: {
-    type: 'toggle',
-    group: 'Matrix',
-    label: 'Bright = Dense Glyphs',
+  photoBleed: {
+    type: 'slider',
+    group: 'Tone & Edge Detection',
+    label: 'Photo Bleed / Cell BG',
+    min: 0,
+    max: 100,
+    step: 2,
+    unit: '%',
   },
+
+  // Color & Palette
   palette: {
     type: 'select',
-    group: 'Palette & Ink',
+    group: 'Color & Palette',
     label: 'Color Palette',
     options: [
       { value: 'source', label: 'Source True Color' },
       { value: 'mono', label: 'Mono Custom Ink' },
-      { value: 'terminal', label: 'Phosphor Terminal' },
+      { value: 'duotone', label: 'Duotone Ink Ramp' },
+      { value: 'terminal', label: 'Phosphor Green CRT' },
+      { value: 'amber', label: 'Amber Phosphor (IBM 5151)' },
       { value: 'c64', label: 'Commodore 64 (16-Color)' },
       { value: 'pico8', label: 'PICO-8 (16-Color)' },
+      { value: 'gameboy', label: 'Game Boy DMG (4-Tone)' },
       { value: 'blueprint', label: 'Blueprint Cyan' },
       { value: 'vintage', label: 'Vintage Warm' },
     ],
   },
+  saturation: {
+    type: 'slider',
+    group: 'Color & Palette',
+    label: 'Color Saturation',
+    min: 0,
+    max: 200,
+    step: 5,
+    unit: '%',
+    visibleWhen: (p) =>
+      p.palette === 'source' ||
+      p.palette === 'c64' ||
+      p.palette === 'pico8' ||
+      p.palette === 'vintage',
+  },
   fgColor: {
     type: 'color',
-    group: 'Palette & Ink',
+    group: 'Color & Palette',
     label: 'Glyph Color',
-    visibleWhen: (p) => p.palette === 'mono',
+    visibleWhen: (p) => p.palette === 'mono' || p.palette === 'duotone',
     swatches: [
       { value: '#f4f4f0', label: 'WARM' },
       { value: '#18181b', label: 'INK' },
       { value: '#38bdf8', label: 'SKY' },
       { value: '#22c55e', label: 'PHOSPHOR' },
+      { value: '#ffb000', label: 'AMBER' },
     ],
   },
   bgColor: {
     type: 'color',
-    group: 'Palette & Ink',
+    group: 'Color & Palette',
     label: 'Background Color',
-    visibleWhen: (p) => p.palette === 'mono' || p.palette === 'source',
+    visibleWhen: (p) =>
+      p.palette === 'mono' || p.palette === 'source' || p.palette === 'duotone',
     swatches: [
       { value: '#09090b', label: 'VOID' },
       { value: '#f4f4f0', label: 'WARM' },
@@ -194,6 +291,8 @@ export const ASCII_SCHEMA: ParamSchema<AsciiParams> = {
       { value: '#18181b', label: 'ZINC' },
     ],
   },
+
+  // CRT & Atmosphere
   scanlines: {
     type: 'slider',
     group: 'CRT & Atmosphere',
@@ -245,13 +344,16 @@ export const ASCII_PRESETS: ReadonlyArray<EffectPreset<AsciiParams>> = [
   {
     id: 'noir',
     label: 'Noir',
-    subtitle: 'High-contrast B&W ASCII with film grain & vignette',
+    subtitle: 'High-contrast B&W ASCII with Sobel contours & film grain',
     params: {
       charset: 'ascii',
       palette: 'mono',
       dither: 'none',
+      edgeMode: 'sobel-glyphs',
+      edgeThreshold: 30,
       cellSize: 9,
       contrast: 150,
+      gamma: 1.0,
       brightness: 4,
       saturation: 0,
       edgeBoost: 35,
@@ -268,6 +370,35 @@ export const ASCII_PRESETS: ReadonlyArray<EffectPreset<AsciiParams>> = [
     },
   },
   {
+    id: 'asciiKnight',
+    label: 'Sobel Knight',
+    subtitle: 'Directional edge glyphs (- | / \\) with 70-step tonal ramp',
+    params: {
+      charset: 'dense70',
+      palette: 'source',
+      dither: 'none',
+      edgeMode: 'sobel-glyphs',
+      edgeThreshold: 24,
+      cellSize: 9,
+      cellAspect: 0.6,
+      glyphWeight: 'bold',
+      contrast: 125,
+      gamma: 1.05,
+      brightness: 2,
+      saturation: 120,
+      edgeBoost: 30,
+      photoBleed: 14,
+      shadowCutoff: 4,
+      invert: true,
+      bgColor: '#09090b',
+      scanlines: 0,
+      curvature: 0,
+      bloom: 10,
+      grain: 0,
+      vignette: 15,
+    },
+  },
+  {
     id: 'memento',
     label: 'Memento',
     subtitle: 'Retro Commodore 64 16-color block dither',
@@ -275,8 +406,10 @@ export const ASCII_PRESETS: ReadonlyArray<EffectPreset<AsciiParams>> = [
       charset: 'blocks',
       palette: 'c64',
       dither: 'bayer8',
+      edgeMode: 'boost',
       cellSize: 10,
-      contrast: 118,
+      contrast: 120,
+      gamma: 1.0,
       brightness: 4,
       saturation: 120,
       edgeBoost: 20,
@@ -298,8 +431,10 @@ export const ASCII_PRESETS: ReadonlyArray<EffectPreset<AsciiParams>> = [
       charset: 'mixed',
       palette: 'pico8',
       dither: 'bayer8',
+      edgeMode: 'boost',
       cellSize: 9,
       contrast: 115,
+      gamma: 1.0,
       brightness: 4,
       saturation: 120,
       edgeBoost: 25,
@@ -316,22 +451,25 @@ export const ASCII_PRESETS: ReadonlyArray<EffectPreset<AsciiParams>> = [
   {
     id: 'blueprint',
     label: 'Blueprint',
-    subtitle: 'Technical drafting cyan schematic',
+    subtitle: 'Technical Sobel wireframe schematic in blueprint cyan',
     params: {
       charset: 'ascii',
       palette: 'blueprint',
       dither: 'none',
+      edgeMode: 'edges-only',
+      edgeThreshold: 20,
       cellSize: 8,
       contrast: 135,
+      gamma: 1.0,
       brightness: 6,
       saturation: 100,
       edgeBoost: 55,
-      photoBleed: 18,
+      photoBleed: 12,
       shadowCutoff: 8,
       invert: true,
       scanlines: 0,
       curvature: 0,
-      bloom: 12,
+      bloom: 15,
       grain: 0,
       vignette: 15,
     },
@@ -344,8 +482,11 @@ export const ASCII_PRESETS: ReadonlyArray<EffectPreset<AsciiParams>> = [
       charset: 'ascii',
       palette: 'terminal',
       dither: 'none',
+      edgeMode: 'sobel-glyphs',
+      edgeThreshold: 32,
       cellSize: 9,
       contrast: 135,
+      gamma: 1.0,
       brightness: 4,
       saturation: 100,
       edgeBoost: 30,
@@ -360,6 +501,57 @@ export const ASCII_PRESETS: ReadonlyArray<EffectPreset<AsciiParams>> = [
     },
   },
   {
+    id: 'amberTerminal',
+    label: 'Amber 5151',
+    subtitle: 'Warm amber monochrome monitor with directional edge lock',
+    params: {
+      charset: 'ascii',
+      palette: 'amber',
+      dither: 'none',
+      edgeMode: 'sobel-glyphs',
+      edgeThreshold: 26,
+      cellSize: 9,
+      contrast: 140,
+      gamma: 1.1,
+      brightness: 2,
+      edgeBoost: 30,
+      photoBleed: 10,
+      shadowCutoff: 6,
+      invert: true,
+      scanlines: 40,
+      curvature: 20,
+      bloom: 35,
+      grain: 10,
+      vignette: 30,
+    },
+  },
+  {
+    id: 'cyberKatakana',
+    label: 'Katakana Matrix',
+    subtitle: 'Japanese katakana density cascade with phosphor bloom',
+    params: {
+      charset: 'katakana',
+      palette: 'terminal',
+      dither: 'none',
+      edgeMode: 'sobel-glyphs',
+      edgeThreshold: 26,
+      cellSize: 11,
+      cellAspect: 0.72,
+      contrast: 130,
+      gamma: 1.05,
+      brightness: 0,
+      edgeBoost: 25,
+      photoBleed: 12,
+      shadowCutoff: 8,
+      invert: true,
+      scanlines: 25,
+      curvature: 0,
+      bloom: 40,
+      grain: 10,
+      vignette: 25,
+    },
+  },
+  {
     id: 'bonsai',
     label: 'Bonsai',
     subtitle: 'Horizontal line dither in warm vintage tones',
@@ -367,8 +559,10 @@ export const ASCII_PRESETS: ReadonlyArray<EffectPreset<AsciiParams>> = [
       charset: 'dots',
       palette: 'vintage',
       dither: 'hlines',
+      edgeMode: 'boost',
       cellSize: 10,
       contrast: 125,
+      gamma: 1.0,
       brightness: 4,
       saturation: 105,
       edgeBoost: 25,
@@ -385,13 +579,15 @@ export const ASCII_PRESETS: ReadonlyArray<EffectPreset<AsciiParams>> = [
   {
     id: 'brailleHd',
     label: 'Braille HD',
-    subtitle: '2×4 sub-cell Unicode Braille high-detail matrix',
+    subtitle: '2x4 sub-cell Unicode Braille high-detail matrix',
     params: {
       charset: 'braille',
       palette: 'source',
       dither: 'bayer8',
+      edgeMode: 'boost',
       cellSize: 10,
       contrast: 125,
+      gamma: 1.0,
       brightness: 4,
       saturation: 120,
       edgeBoost: 35,
@@ -414,8 +610,11 @@ export const ASCII_PRESETS: ReadonlyArray<EffectPreset<AsciiParams>> = [
       charset: 'ascii',
       palette: 'mono',
       dither: 'none',
+      edgeMode: 'sobel-glyphs',
+      edgeThreshold: 28,
       cellSize: 9,
       contrast: 125,
+      gamma: 1.0,
       brightness: 0,
       saturation: 0,
       edgeBoost: 30,
@@ -433,47 +632,77 @@ export const ASCII_PRESETS: ReadonlyArray<EffectPreset<AsciiParams>> = [
   },
 ];
 
-const CHARSETS: Readonly<Record<Exclude<AsciiCharset, 'braille' | 'blocks'>, string>> = {
+const CHARSETS: Readonly<Record<Exclude<AsciiCharset, 'braille' | 'blocks' | 'custom'>, string>> = {
   ascii: " .'`:-~+=*xX%#&8@MW$",
+  dense70: " .'`^\",:;Il!i><~+_-?][}{1)(|\\/tfjrxnuvczXYUJCLQ0OZmwqpdbkhao*#MW&8%B@$",
   mixed: ' .·:;-+=*#%░▒▓█',
   dots: ' .·•●◉',
   minimal: ' .:/X#',
   binary: ' 01',
+  katakana: ' ・ｦｧｨｩｪｫｬｭｮｯｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃﾄﾅﾆﾇﾈﾉﾊﾋﾌﾍﾎﾏﾐﾑﾒﾓﾔﾕﾖﾗﾘﾙﾚﾛﾜﾝ',
 };
+
+const EDGE_GLYPHS = '-|/\\';
+
+/**
+ * Resolves the active character density ramp (light -> dense) for atlas rendering.
+ */
+export function resolveCharsetRamp(charset: AsciiCharset, customChars: string): string {
+  if (charset === 'custom') {
+    const trimmed = customChars.replace(/[\r\n]/g, '');
+    return trimmed.length >= 2 ? trimmed : ' .:-=+*#%@';
+  }
+  if (charset === 'braille' || charset === 'blocks') {
+    return CHARSETS.ascii;
+  }
+  return CHARSETS[charset];
+}
 
 const atlasCache = new Map<string, OffscreenCanvas>();
 
-function getGlyphAtlas(charsetKey: AsciiCharset): {
+function getGlyphAtlas(
+  charsetKey: AsciiCharset,
+  glyphWeight: AsciiGlyphWeight,
+  customChars: string,
+): {
   atlas: OffscreenCanvas;
-  count: number;
+  rampCount: number;
+  totalSlots: number;
 } {
-  const effectiveKey: Exclude<AsciiCharset, 'braille' | 'blocks'> =
-    charsetKey === 'braille' || charsetKey === 'blocks' ? 'ascii' : charsetKey;
-  const ramp = CHARSETS[effectiveKey];
-  const count = ramp.length;
-  const cached = atlasCache.get(effectiveKey);
-  if (cached) return { atlas: cached, count };
+  const ramp = resolveCharsetRamp(charsetKey, customChars);
+  const rampCount = ramp.length;
+  const fullRamp = `${ramp}${EDGE_GLYPHS}`;
+  const totalSlots = fullRamp.length;
+  const cacheKey = `${charsetKey}:${glyphWeight}:${ramp}`;
 
-  // Tight 0.625 monospace cell aspect (20x32) so characters pack cleanly without horizontal gaps
+  const cached = atlasCache.get(cacheKey);
+  if (cached) return { atlas: cached, rampCount, totalSlots };
+
+  if (atlasCache.size >= 24) {
+    const firstKey = atlasCache.keys().next().value;
+    if (firstKey !== undefined) atlasCache.delete(firstKey);
+  }
+
   const glyphW = 20;
   const glyphH = 32;
-  const canvas = new OffscreenCanvas(glyphW * count, glyphH);
+  const canvas = new OffscreenCanvas(glyphW * totalSlots, glyphH);
   const ctx = canvas.getContext('2d');
   if (ctx) {
     ctx.fillStyle = '#000000';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.fillStyle = '#ffffff';
-    ctx.font = '600 26px "JetBrains Mono", monospace';
+    const weightNum = glyphWeight === 'bold' ? 700 : 500;
+    ctx.font = `${weightNum} 25px "IBM Plex Mono", "JetBrains Mono", monospace`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
 
-    for (let i = 0; i < count; i++) {
-      ctx.fillText(ramp[i], i * glyphW + glyphW * 0.5, glyphH * 0.53);
+    for (let i = 0; i < totalSlots; i++) {
+      ctx.fillText(fullRamp[i], i * glyphW + glyphW * 0.5, glyphH * 0.53);
     }
   }
 
-  atlasCache.set(effectiveKey, canvas);
-  return { atlas: canvas, count };
+  atlasCache.set(cacheKey, canvas);
+  return { atlas: canvas, rampCount, totalSlots };
 }
 
 const ASCII_FRAG = `#version 300 es
@@ -489,10 +718,15 @@ uniform int u_hasMask;
 uniform vec2 u_resolution;
 
 uniform float u_cellSize;
+uniform float u_cellAspect;
 uniform float u_glyphCount;
-uniform float u_renderMode; // 0=atlas, 1=blocks, 2=braille
-uniform float u_palette;    // 0=mono, 1=source, 2=terminal, 3=c64, 4=pico8, 5=blueprint, 6=vintage
-uniform float u_dither;     // 0=none, 1=bayer8, 2=hlines
+uniform float u_totalSlots;
+uniform float u_renderMode;    // 0=atlas, 1=blocks, 2=braille
+uniform float u_palette;       // 0..9
+uniform float u_dither;        // 0=none, 1=bayer8, 2=hlines
+uniform float u_edgeMode;      // 0=off, 1=boost, 2=sobel-glyphs, 3=edges-only
+uniform float u_edgeThreshold; // 0.05..0.85
+uniform float u_gamma;         // 0.4..2.4
 uniform vec3 u_fgColor;
 uniform vec3 u_bgColor;
 uniform float u_contrast;
@@ -530,9 +764,15 @@ float bayer8(vec2 p) {
 
 vec3 adjustColor(vec3 c) {
   c = clamp(c + u_brightness, 0.0, 1.0);
+  c = pow(max(c, vec3(0.0)), vec3(1.0 / max(0.2, u_gamma)));
   c = clamp((c - 0.5) * u_contrast + 0.5, 0.0, 1.0);
   float l = dot(c, vec3(0.299, 0.587, 0.114));
   return clamp(mix(vec3(l), c, u_saturation), 0.0, 1.0);
+}
+
+float sampleCellLumRaw(vec2 uv) {
+  vec3 c = texture(u_image, clamp(uv, 0.0, 1.0)).rgb;
+  return dot(c, vec3(0.299, 0.587, 0.114));
 }
 
 vec3 sampleBox4(vec2 cellIdx, vec2 cellDim) {
@@ -547,7 +787,7 @@ vec3 sampleBox4(vec2 cellIdx, vec2 cellDim) {
     texture(u_image, uv11).rgb
   ) * 0.25;
 
-  if (u_edgeBoost > 0.001) {
+  if (u_edgeMode > 0.5 && u_edgeBoost > 0.001) {
     vec2 centerUv = clamp((cellIdx + 0.5) * cellDim / u_resolution, 0.0, 1.0);
     vec2 stepUv = cellDim / u_resolution;
     vec3 nAvg = (
@@ -559,6 +799,37 @@ vec3 sampleBox4(vec2 cellIdx, vec2 cellDim) {
     avg = clamp(avg + (avg - nAvg) * (u_edgeBoost * 1.4), 0.0, 1.0);
   }
   return adjustColor(avg);
+}
+
+// 3x3 Sobel gradient across cell centers returning (mag, edgeSlotOffset 0..3 for - | / \\)
+vec2 computeSobelCell(vec2 cellIdx, vec2 cellDim) {
+  vec2 centerUv = clamp((cellIdx + 0.5) * cellDim / u_resolution, 0.0, 1.0);
+  vec2 stepUv = cellDim / u_resolution;
+
+  float tl = sampleCellLumRaw(centerUv + vec2(-stepUv.x, -stepUv.y));
+  float tc = sampleCellLumRaw(centerUv + vec2(0.0, -stepUv.y));
+  float tr = sampleCellLumRaw(centerUv + vec2(stepUv.x, -stepUv.y));
+  float ml = sampleCellLumRaw(centerUv + vec2(-stepUv.x, 0.0));
+  float mr = sampleCellLumRaw(centerUv + vec2(stepUv.x, 0.0));
+  float bl = sampleCellLumRaw(centerUv + vec2(-stepUv.x, stepUv.y));
+  float bc = sampleCellLumRaw(centerUv + vec2(0.0, stepUv.y));
+  float br = sampleCellLumRaw(centerUv + vec2(stepUv.x, stepUv.y));
+
+  float gx = -tl + tr - 2.0 * ml + 2.0 * mr - bl + br;
+  float gy = -tl - 2.0 * tc - tr + bl + 2.0 * bc + br;
+  float mag = clamp(length(vec2(gx, gy)) * 0.5, 0.0, 1.0);
+
+  // Quantize gradient angle in [0, PI) to directional contour glyph: 0='-', 1='|', 2='/', 3='\\'
+  float theta = mod(atan(gy, gx) + 3.14159265, 3.14159265);
+  float slot = 1.0; // '|'
+  if (theta >= 0.3927 && theta < 1.1781) {
+    slot = 2.0; // '/'
+  } else if (theta >= 1.1781 && theta < 1.9635) {
+    slot = 0.0; // '-'
+  } else if (theta >= 1.9635 && theta < 2.7489) {
+    slot = 3.0; // '\\'
+  }
+  return vec2(mag, slot);
 }
 
 vec3 nearestC64(vec3 c) {
@@ -634,10 +905,16 @@ vec3 vintageTone(vec3 c, float lum) {
   return mix(tinted, c * vec3(1.05, 0.98, 0.82), 0.35);
 }
 
+vec3 gameboyTone(float lum) {
+  if (lum < 0.25) return vec3(0.059, 0.220, 0.059);
+  if (lum < 0.50) return vec3(0.188, 0.384, 0.188);
+  if (lum < 0.75) return vec3(0.545, 0.675, 0.059);
+  return vec3(0.608, 0.737, 0.059);
+}
+
 void main() {
   vec4 orig = texture(u_image, v_uv);
 
-  // Optional CRT barrel curvature
   vec2 uv = v_uv;
   float outside = 0.0;
   if (u_curvature > 0.001) {
@@ -653,11 +930,10 @@ void main() {
   vec2 clampedUv = clamp(uv, 0.0, 1.0);
   vec2 px = clampedUv * u_resolution;
 
-  // Tight monospace cell dimensions (0.625 aspect for text/braille, 1.0 for blocks)
   int rMode = int(u_renderMode + 0.5);
   vec2 cellDim = (rMode == 1)
     ? vec2(u_cellSize, u_cellSize)
-    : vec2(max(3.0, u_cellSize * 0.625), u_cellSize);
+    : vec2(max(3.0, u_cellSize * u_cellAspect), u_cellSize);
 
   vec2 cellIdx = floor(px / cellDim);
   vec2 cellUv = fract(px / cellDim);
@@ -673,10 +949,12 @@ void main() {
     ditherBias = rowWave * 0.10;
   }
 
+  vec2 sobel = (u_edgeMode >= 1.5) ? computeSobelCell(cellIdx, cellDim) : vec2(0.0);
+  bool isStrongEdge = (u_edgeMode >= 1.5) && (sobel.x > u_edgeThreshold);
+
   float glyphAlpha = 0.0;
 
   if (rMode == 2) {
-    // True 2x4 Braille sub-cell sampling
     vec2 subGrid = vec2(2.0, 4.0);
     vec2 subIdx = floor(cellUv * subGrid);
     vec2 subUv = fract(cellUv * subGrid);
@@ -693,7 +971,6 @@ void main() {
     float dist = length(subUv - 0.5);
     glyphAlpha = dotOn * (1.0 - smoothstep(0.28, 0.42, dist));
   } else if (rMode == 1) {
-    // Procedural 100% gapless 5-level shade blocks (empty, 25%, 50%, 75%, solid)
     float lumDithered = clamp(lum + ditherBias, 0.0, 1.0);
     float density = (u_invert > 0.5) ? lumDithered : (1.0 - lumDithered);
     if (lum < u_shadowCutoff) {
@@ -709,15 +986,25 @@ void main() {
     else if (level == 3) glyphAlpha = 1.0 - checker4;
     else glyphAlpha = 1.0;
   } else {
-    // Tight 0.625 atlas glyphs
-    float lumDithered = clamp(lum + ditherBias, 0.0, 1.0);
-    float density = (u_invert > 0.5) ? lumDithered : (1.0 - lumDithered);
-    if (lum < u_shadowCutoff) {
-      density = 0.0;
+    float gIdx = 0.0;
+    bool drawCell = true;
+    if (isStrongEdge) {
+      gIdx = u_glyphCount + sobel.y;
+    } else if (u_edgeMode >= 2.5) {
+      drawCell = false;
+    } else {
+      float lumDithered = clamp(lum + ditherBias, 0.0, 1.0);
+      float density = (u_invert > 0.5) ? lumDithered : (1.0 - lumDithered);
+      if (lum < u_shadowCutoff) {
+        density = 0.0;
+      }
+      gIdx = clamp(floor(density * u_glyphCount), 0.0, u_glyphCount - 1.0);
     }
-    float gIdx = clamp(floor(density * u_glyphCount), 0.0, u_glyphCount - 1.0);
-    vec2 atlasUv = vec2((gIdx + cellUv.x) / u_glyphCount, cellUv.y);
-    glyphAlpha = texture(u_extra, atlasUv).r;
+
+    if (drawCell) {
+      vec2 atlasUv = vec2((gIdx + cellUv.x) / u_totalSlots, cellUv.y);
+      glyphAlpha = texture(u_extra, atlasUv).r;
+    }
   }
 
   // Palette mapping
@@ -742,15 +1029,22 @@ void main() {
   } else if (palMode == 6) {
     bg = vec3(0.12, 0.10, 0.08);
     fg = vintageTone(cellSrc, lum);
+  } else if (palMode == 7) {
+    fg = vec3(1.00, 0.69, 0.00);
+    bg = vec3(0.04, 0.028, 0.008);
+  } else if (palMode == 8) {
+    bg = vec3(0.059, 0.220, 0.059);
+    fg = gameboyTone(lum);
+  } else if (palMode == 9) {
+    fg = mix(u_bgColor, u_fgColor, smoothstep(0.12, 0.88, lum));
   }
 
-  // Subtle tonal shading on mono/terminal/blueprint/vintage inks so midtones stay legible
-  if (palMode != 1 && palMode != 3 && palMode != 4) {
+  if (palMode != 1 && palMode != 3 && palMode != 4 && palMode != 8 && palMode != 9) {
     float shade = (u_invert > 0.5) ? (0.35 + 0.65 * lum) : (0.35 + 0.65 * (1.0 - lum));
+    if (isStrongEdge) shade = max(shade, 0.9);
     fg = mix(bg, fg, shade);
   }
 
-  // Photo Bleed / Cell Background tint so original photo reads cleanly underneath glyphs
   vec3 cellBg = mix(bg, cellSrc * 0.42 + bg * 0.15, u_photoBleed);
   vec3 outRgb = mix(cellBg, fg, glyphAlpha);
 
@@ -781,6 +1075,71 @@ void main() {
 }
 `;
 
+const PALETTE_INDEX: Readonly<Record<AsciiPalette, number>> = {
+  mono: 0,
+  source: 1,
+  terminal: 2,
+  c64: 3,
+  pico8: 4,
+  blueprint: 5,
+  vintage: 6,
+  amber: 7,
+  gameboy: 8,
+  duotone: 9,
+};
+
+const EDGE_MODE_INDEX: Readonly<Record<AsciiEdgeMode, number>> = {
+  off: 0,
+  boost: 1,
+  'sobel-glyphs': 2,
+  'edges-only': 3,
+};
+
+const DITHER_INDEX: Readonly<Record<AsciiDither, number>> = {
+  none: 0,
+  bayer8: 1,
+  hlines: 2,
+};
+
+/**
+ * Maps AsciiParams to WebGL2 fragment shader uniforms.
+ */
+export function buildAsciiUniforms(
+  params: AsciiParams,
+  rampCount: number,
+  seed: number,
+): Record<string, GlUniformValue> {
+  const renderModeIdx = params.charset === 'blocks' ? 1 : params.charset === 'braille' ? 2 : 0;
+
+  return {
+    u_cellSize: params.cellSize,
+    u_cellAspect: params.cellAspect,
+    u_glyphCount: rampCount,
+    u_totalSlots: rampCount + EDGE_GLYPHS.length,
+    u_renderMode: renderModeIdx,
+    u_palette: PALETTE_INDEX[params.palette],
+    u_dither: DITHER_INDEX[params.dither],
+    u_edgeMode: EDGE_MODE_INDEX[params.edgeMode],
+    u_edgeThreshold: params.edgeThreshold / 100,
+    u_gamma: params.gamma,
+    u_fgColor: hexToRgb01(params.fgColor),
+    u_bgColor: hexToRgb01(params.bgColor),
+    u_contrast: params.contrast / 100,
+    u_brightness: params.brightness / 100,
+    u_saturation: params.saturation / 100,
+    u_edgeBoost: params.edgeBoost / 100,
+    u_photoBleed: params.photoBleed / 100,
+    u_shadowCutoff: params.shadowCutoff / 100,
+    u_invert: params.invert ? 1 : 0,
+    u_scanlines: params.scanlines / 100,
+    u_curvature: params.curvature / 100,
+    u_bloom: params.bloom / 100,
+    u_grain: params.grain / 100,
+    u_vignette: params.vignette / 100,
+    u_seed: seed,
+  };
+}
+
 export const asciiEffect: Effect<AsciiParams> = {
   id: 'ascii',
   name: 'ASCII Mode',
@@ -791,28 +1150,11 @@ export const asciiEffect: Effect<AsciiParams> = {
 
   render(ctx: EffectContext<AsciiParams>): void {
     const { params } = ctx;
-    const { atlas, count } = getGlyphAtlas(params.charset);
-
-    const renderModeIdx =
-      params.charset === 'blocks' ? 1 : params.charset === 'braille' ? 2 : 0;
-
-    const paletteIdx =
-      params.palette === 'mono'
-        ? 0
-        : params.palette === 'source'
-          ? 1
-          : params.palette === 'terminal'
-            ? 2
-            : params.palette === 'c64'
-              ? 3
-              : params.palette === 'pico8'
-                ? 4
-                : params.palette === 'blueprint'
-                  ? 5
-                  : 6;
-
-    const ditherIdx =
-      params.dither === 'none' ? 0 : params.dither === 'bayer8' ? 1 : 2;
+    const { atlas, rampCount } = getGlyphAtlas(
+      params.charset,
+      params.glyphWeight,
+      params.customChars,
+    );
 
     runFragmentShader({
       source: ctx.source,
@@ -822,28 +1164,7 @@ export const asciiEffect: Effect<AsciiParams> = {
       scope: ctx.scope,
       extraTexture: atlas,
       extraNearest: true,
-      uniforms: {
-        u_cellSize: params.cellSize,
-        u_glyphCount: count,
-        u_renderMode: renderModeIdx,
-        u_palette: paletteIdx,
-        u_dither: ditherIdx,
-        u_fgColor: hexToRgb01(params.fgColor),
-        u_bgColor: hexToRgb01(params.bgColor),
-        u_contrast: params.contrast / 100,
-        u_brightness: params.brightness / 100,
-        u_saturation: params.saturation / 100,
-        u_edgeBoost: params.edgeBoost / 100,
-        u_photoBleed: params.photoBleed / 100,
-        u_shadowCutoff: params.shadowCutoff / 100,
-        u_invert: params.invert ? 1 : 0,
-        u_scanlines: params.scanlines / 100,
-        u_curvature: params.curvature / 100,
-        u_bloom: params.bloom / 100,
-        u_grain: params.grain / 100,
-        u_vignette: params.vignette / 100,
-        u_seed: ctx.rng() * 1000,
-      },
+      uniforms: buildAsciiUniforms(params, rampCount, ctx.rng() * 1000),
     });
   },
 };
