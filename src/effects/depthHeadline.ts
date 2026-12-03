@@ -1,9 +1,14 @@
 import type { Effect, EffectContext, EffectPreset, ParamSchema } from '../core/types';
-import { runFragmentShader } from '../core/webgl2';
 
-export type DepthFontFamily = 'Inter' | 'JetBrains Mono';
+export type DepthFontFamily =
+  | 'Clash Grotesk'
+  | 'Switzer'
+  | 'IBM Plex Mono'
+  | 'Inter'
+  | 'JetBrains Mono';
 export type DepthKickerPos = 'top' | 'bottom';
 export type DepthBlendMode = 'normal' | 'screen' | 'overlay' | 'difference';
+export type DepthCutoutMode = 'auto-subject' | 'luma-bright' | 'luma-dark' | 'horizon-split';
 
 export interface DepthHeadlineParams extends Record<string, unknown> {
   text: string;
@@ -14,40 +19,46 @@ export interface DepthHeadlineParams extends Record<string, unknown> {
   xPos: number;
   yPos: number;
   kickerPos: DepthKickerPos;
+  showMastheadRule: boolean;
   tracking: number;
   headlineColor: string;
   blendMode: DepthBlendMode;
   frontOutline: number;
   frontOutlineColor: string;
   subjectShadow: number;
+  cutoutMode: DepthCutoutMode;
   threshold: number;
   edgeSoftness: number;
   centerPrior: number;
   depthMix: number;
   backdropDim: number;
+  invertMask: boolean;
   previewMask: boolean;
 }
 
 export const DEPTH_HEADLINE_DEFAULTS: DepthHeadlineParams = {
   text: 'ARCHIVE\nISSUE 09',
   subtext: 'STYLUSH EDITORIAL // SUBJECT DEPTH',
-  fontFamily: 'Inter',
-  fontSize: 156,
-  lineHeight: 0.9,
+  fontFamily: 'Clash Grotesk',
+  fontSize: 164,
+  lineHeight: 0.85,
   xPos: 50,
-  yPos: 42,
+  yPos: 38,
   kickerPos: 'top',
+  showMastheadRule: true,
   tracking: -0.04,
   headlineColor: '#fafafa',
   blendMode: 'normal',
   frontOutline: 0,
   frontOutlineColor: '#fafafa',
-  subjectShadow: 35,
-  threshold: 0.22,
-  edgeSoftness: 0.14,
-  centerPrior: 50,
+  subjectShadow: 45,
+  cutoutMode: 'auto-subject',
+  threshold: 0.28,
+  edgeSoftness: 0.12,
+  centerPrior: 55,
   depthMix: 1,
-  backdropDim: 14,
+  backdropDim: 16,
+  invertMask: false,
   previewMask: false,
 };
 
@@ -70,8 +81,11 @@ export const DEPTH_HEADLINE_SCHEMA: ParamSchema<DepthHeadlineParams> = {
     group: 'Editorial Type',
     label: 'Typeface',
     options: [
+      { value: 'Clash Grotesk', label: 'Clash' },
+      { value: 'Switzer', label: 'Switzer' },
+      { value: 'IBM Plex Mono', label: 'Mono' },
       { value: 'Inter', label: 'Inter' },
-      { value: 'JetBrains Mono', label: 'JetBrains Mono' },
+      { value: 'JetBrains Mono', label: 'JBM' },
     ],
   },
   fontSize: {
@@ -118,6 +132,11 @@ export const DEPTH_HEADLINE_SCHEMA: ParamSchema<DepthHeadlineParams> = {
       { value: 'top', label: 'Top' },
       { value: 'bottom', label: 'Bottom' },
     ],
+  },
+  showMastheadRule: {
+    type: 'toggle',
+    group: 'Editorial Type',
+    label: 'Editorial Rule',
   },
   tracking: {
     type: 'slider',
@@ -172,10 +191,21 @@ export const DEPTH_HEADLINE_SCHEMA: ParamSchema<DepthHeadlineParams> = {
       { value: '#09090b', label: 'INK' },
     ],
   },
+  cutoutMode: {
+    type: 'segmented',
+    group: 'Subject Mask',
+    label: 'Cutout Mode',
+    options: [
+      { value: 'auto-subject', label: 'Auto' },
+      { value: 'luma-bright', label: 'Bright' },
+      { value: 'luma-dark', label: 'Dark' },
+      { value: 'horizon-split', label: 'Split' },
+    ],
+  },
   subjectShadow: {
     type: 'slider',
     group: 'Subject Mask',
-    label: 'Subject Shadow',
+    label: 'Letter Cast Shadow',
     min: 0,
     max: 100,
     step: 5,
@@ -207,6 +237,7 @@ export const DEPTH_HEADLINE_SCHEMA: ParamSchema<DepthHeadlineParams> = {
     max: 100,
     step: 5,
     unit: '%',
+    visibleWhen: (p) => p.cutoutMode !== 'horizon-split',
   },
   depthMix: {
     type: 'slider',
@@ -220,11 +251,16 @@ export const DEPTH_HEADLINE_SCHEMA: ParamSchema<DepthHeadlineParams> = {
   backdropDim: {
     type: 'slider',
     group: 'Subject Mask',
-    label: 'Backdrop Dim',
+    label: 'Headline Scrim',
     min: 0,
     max: 60,
     step: 2,
     unit: '%',
+  },
+  invertMask: {
+    type: 'toggle',
+    group: 'Subject Mask',
+    label: 'Invert Cutout',
   },
   previewMask: {
     type: 'toggle',
@@ -237,24 +273,27 @@ export const DEPTH_HEADLINE_PRESETS: ReadonlyArray<EffectPreset<DepthHeadlinePar
   {
     id: 'vogue-paper',
     label: 'Editorial Paper',
-    subtitle: 'Crisp white serif-scale sans behind subject',
+    subtitle: 'Crisp display grotesque behind foreground subject',
     params: {
-      fontFamily: 'Inter',
-      fontSize: 156,
-      lineHeight: 0.9,
+      fontFamily: 'Clash Grotesk',
+      fontSize: 164,
+      lineHeight: 0.85,
       xPos: 50,
-      yPos: 42,
+      yPos: 38,
       kickerPos: 'top',
+      showMastheadRule: true,
       tracking: -0.04,
       headlineColor: '#fafafa',
       blendMode: 'normal',
       frontOutline: 0,
-      subjectShadow: 35,
-      threshold: 0.22,
-      edgeSoftness: 0.14,
-      centerPrior: 50,
+      subjectShadow: 45,
+      cutoutMode: 'auto-subject',
+      threshold: 0.28,
+      edgeSoftness: 0.12,
+      centerPrior: 55,
       depthMix: 1,
-      backdropDim: 14,
+      backdropDim: 16,
+      invertMask: false,
       previewMask: false,
     },
   },
@@ -263,184 +302,139 @@ export const DEPTH_HEADLINE_PRESETS: ReadonlyArray<EffectPreset<DepthHeadlinePar
     label: 'Outline Over Subject',
     subtitle: 'Dual-layer magazine stroke in front of cutout',
     params: {
-      fontFamily: 'Inter',
-      fontSize: 164,
+      fontFamily: 'Clash Grotesk',
+      fontSize: 168,
       lineHeight: 0.85,
       xPos: 50,
-      yPos: 44,
+      yPos: 42,
       kickerPos: 'top',
+      showMastheadRule: true,
       tracking: -0.05,
       headlineColor: '#fafafa',
       blendMode: 'normal',
       frontOutline: 2,
       frontOutlineColor: '#fafafa',
-      subjectShadow: 45,
-      threshold: 0.22,
+      subjectShadow: 50,
+      cutoutMode: 'auto-subject',
+      threshold: 0.26,
       edgeSoftness: 0.12,
-      centerPrior: 50,
+      centerPrior: 55,
       depthMix: 1,
       backdropDim: 18,
+      invertMask: false,
       previewMask: false,
     },
   },
   {
     id: 'acid-cover',
     label: 'Acid Cover',
-    subtitle: 'High-impact yellow masthead',
+    subtitle: 'High-impact yellow masthead behind silhouette',
     params: {
-      fontFamily: 'Inter',
+      fontFamily: 'Switzer',
       fontSize: 172,
       lineHeight: 0.9,
       xPos: 50,
       yPos: 34,
       kickerPos: 'top',
+      showMastheadRule: true,
       tracking: -0.06,
       headlineColor: '#facc15',
       blendMode: 'normal',
       frontOutline: 0,
-      subjectShadow: 40,
-      threshold: 0.2,
-      edgeSoftness: 0.14,
-      centerPrior: 50,
+      subjectShadow: 45,
+      cutoutMode: 'auto-subject',
+      threshold: 0.25,
+      edgeSoftness: 0.12,
+      centerPrior: 55,
       depthMix: 1,
-      backdropDim: 16,
+      backdropDim: 20,
+      invertMask: false,
       previewMask: false,
     },
   },
   {
     id: 'signal-split',
     label: 'Signal Red',
-    subtitle: 'Red cover type tucked behind foreground',
+    subtitle: 'Red mono cover type tucked behind horizon foreground',
     params: {
-      fontFamily: 'JetBrains Mono',
-      fontSize: 144,
+      fontFamily: 'IBM Plex Mono',
+      fontSize: 140,
       lineHeight: 0.95,
       xPos: 50,
       yPos: 54,
       kickerPos: 'bottom',
+      showMastheadRule: true,
       tracking: 0.02,
       headlineColor: '#ef4444',
       blendMode: 'normal',
       frontOutline: 1.5,
       frontOutlineColor: '#ef4444',
-      subjectShadow: 35,
-      threshold: 0.24,
-      edgeSoftness: 0.14,
+      subjectShadow: 40,
+      cutoutMode: 'horizon-split',
+      threshold: 0.42,
+      edgeSoftness: 0.06,
       centerPrior: 50,
-      depthMix: 0.95,
+      depthMix: 1,
       backdropDim: 14,
+      invertMask: false,
       previewMask: false,
     },
   },
   {
     id: 'difference-editorial',
     label: 'Difference Editorial',
-    subtitle: 'Inverted blend mode masthead behind cutout',
+    subtitle: 'Inverted blend mode masthead behind dark silhouette',
     params: {
-      fontFamily: 'Inter',
+      fontFamily: 'Clash Grotesk',
       fontSize: 168,
       lineHeight: 0.85,
       xPos: 50,
-      yPos: 48,
+      yPos: 46,
       kickerPos: 'bottom',
+      showMastheadRule: false,
       tracking: -0.04,
       headlineColor: '#fafafa',
       blendMode: 'difference',
       frontOutline: 0,
-      subjectShadow: 25,
-      threshold: 0.22,
-      edgeSoftness: 0.14,
+      subjectShadow: 30,
+      cutoutMode: 'luma-dark',
+      threshold: 0.35,
+      edgeSoftness: 0.12,
       centerPrior: 50,
       depthMix: 1,
       backdropDim: 8,
+      invertMask: false,
       previewMask: false,
     },
   },
   {
     id: 'ghost-overlay',
     label: 'Translucent Depth',
-    subtitle: 'Soft 60% subject overlap over headline',
+    subtitle: 'Soft 65% subject overlap over screen-blended headline',
     params: {
-      fontFamily: 'Inter',
+      fontFamily: 'Switzer',
       fontSize: 164,
       lineHeight: 0.9,
       xPos: 50,
-      yPos: 45,
+      yPos: 44,
       kickerPos: 'top',
+      showMastheadRule: true,
       tracking: -0.03,
       headlineColor: '#38bdf8',
       blendMode: 'screen',
       frontOutline: 0,
-      subjectShadow: 20,
-      threshold: 0.18,
-      edgeSoftness: 0.18,
-      centerPrior: 50,
-      depthMix: 0.6,
+      subjectShadow: 25,
+      cutoutMode: 'auto-subject',
+      threshold: 0.24,
+      edgeSoftness: 0.16,
+      centerPrior: 55,
+      depthMix: 0.65,
       backdropDim: 14,
+      invertMask: false,
       previewMask: false,
     },
   },
 ];
-
-const SUBJECT_CUTOUT_FRAG = `#version 300 es
-precision highp float;
-
-in vec2 v_uv;
-out vec4 fragColor;
-
-uniform sampler2D u_image;
-uniform sampler2D u_mask;
-uniform int u_hasMask;
-uniform float u_threshold;
-uniform float u_softness;
-uniform float u_centerPrior;
-uniform float u_previewMask;
-
-void main() {
-  vec4 src = texture(u_image, v_uv);
-  float alpha = 0.0;
-
-  if (u_hasMask == 1) {
-    float m = texture(u_mask, v_uv).r;
-    float lo = u_threshold * 0.7;
-    float hi = min(0.99, lo + max(0.01, u_softness));
-    alpha = smoothstep(lo, hi, m);
-  } else {
-    // Perimeter-color-distance saliency fallback when no worker mask is attached
-    vec3 bg0 = texture(u_image, vec2(0.03, 0.03)).rgb;
-    vec3 bg1 = texture(u_image, vec2(0.97, 0.03)).rgb;
-    vec3 bg2 = texture(u_image, vec2(0.03, 0.97)).rgb;
-    vec3 bg3 = texture(u_image, vec2(0.97, 0.97)).rgb;
-    vec3 bg4 = texture(u_image, vec2(0.50, 0.03)).rgb;
-    vec3 bg5 = texture(u_image, vec2(0.03, 0.50)).rgb;
-    vec3 bg6 = texture(u_image, vec2(0.97, 0.50)).rgb;
-    vec3 bg7 = texture(u_image, vec2(0.50, 0.97)).rgb;
-
-    float dMin = min(
-      min(distance(src.rgb, bg0), distance(src.rgb, bg1)),
-      min(distance(src.rgb, bg2), distance(src.rgb, bg3))
-    );
-    float dEdge = min(
-      min(distance(src.rgb, bg4), distance(src.rgb, bg5)),
-      min(distance(src.rgb, bg6), distance(src.rgb, bg7))
-    );
-    float dist = mix(dMin, dEdge, 0.45);
-
-    vec2 centered = (v_uv - 0.5) * vec2(1.1, 0.95);
-    float centerPrior = 1.0 - smoothstep(0.28, 0.75, length(centered));
-    float score = dist + centerPrior * (u_centerPrior * 0.28);
-
-    alpha = smoothstep(u_threshold, u_threshold + max(0.01, u_softness), score);
-  }
-
-  if (u_previewMask > 0.5) {
-    fragColor = vec4(0.22, 0.74, 0.97, alpha * 0.65);
-    return;
-  }
-
-  fragColor = vec4(src.rgb, src.a * alpha);
-}
-`;
 
 export interface DepthCutoutUniforms extends Record<string, number> {
   u_threshold: number;
@@ -493,7 +487,7 @@ export function computeDepthHeadlineLayout(
   const lineCount = Math.max(1, lines.length);
   const centerX = (params.xPos / 100) * width;
   const centerY = (params.yPos / 100) * height;
-  const startY = centerY - ((lineCount - 1) * lineH) * 0.5;
+  const startY = centerY - (lineCount - 1) * lineH * 0.5;
   const endY = startY + (lineCount - 1) * lineH;
   const subtext = params.subtext.trim();
   const subSize = Math.max(10, 14 * scale);
@@ -515,11 +509,220 @@ export function computeDepthHeadlineLayout(
   };
 }
 
-function getHeadlineFont(fontFamily: DepthFontFamily, pxSize: number): string {
-  if (fontFamily === 'JetBrains Mono') {
-    return `800 ${pxSize}px "JetBrains Mono", monospace`;
+function smoothstep(edge0: number, edge1: number, x: number): number {
+  const span = Math.max(1e-4, edge1 - edge0);
+  const t = Math.max(0, Math.min(1, (x - edge0) / span));
+  return t * t * (3 - 2 * t);
+}
+
+function rgbToYCbCr(r: number, g: number, b: number): [number, number, number] {
+  const y = 0.299 * r + 0.587 * g + 0.114 * b;
+  const cb = (b - y) * 0.564 + 0.5;
+  const cr = (r - y) * 0.713 + 0.5;
+  return [y, cb, cr];
+}
+
+/**
+ * Computes a clean, border-connected geodesic foreground alpha mask (0..255)
+ * without Swiss-cheese holes or noisy background speckles.
+ */
+export function computeSubjectAlphaMask(
+  rgba: Uint8ClampedArray,
+  width: number,
+  height: number,
+  options: {
+    mode: DepthCutoutMode;
+    threshold: number;
+    edgeSoftness: number;
+    centerPrior: number;
+    invertMask: boolean;
+  },
+): Uint8ClampedArray {
+  const n = width * height;
+  const raw = new Float32Array(n);
+  const softness = Math.max(0.01, options.edgeSoftness);
+  const cpWeight = Math.max(0, Math.min(1, options.centerPrior / 100));
+
+  if (options.mode === 'horizon-split') {
+    const splitY = 1 - options.threshold;
+    for (let y = 0; y < height; y++) {
+      const ny = y / Math.max(1, height - 1);
+      const val = smoothstep(splitY - softness * 0.5, splitY + softness * 0.5, ny);
+      for (let x = 0; x < width; x++) {
+        raw[y * width + x] = val;
+      }
+    }
+  } else if (options.mode === 'luma-bright' || options.mode === 'luma-dark') {
+    for (let y = 0; y < height; y++) {
+      const dy = y / Math.max(1, height - 1) - 0.54;
+      for (let x = 0; x < width; x++) {
+        const idx = y * width + x;
+        const c = idx * 4;
+        const lum =
+          (0.299 * (rgba[c] ?? 0) + 0.587 * (rgba[c + 1] ?? 0) + 0.114 * (rgba[c + 2] ?? 0)) /
+          255;
+        const dx = x / Math.max(1, width - 1) - 0.5;
+        const prior = Math.max(0, 1 - Math.hypot(dx * 1.15, dy * 0.9) * 1.35) * cpWeight * 0.25;
+        const base = options.mode === 'luma-dark' ? 1 - lum : lum;
+        raw[idx] = smoothstep(options.threshold, options.threshold + softness, base + prior);
+      }
+    }
+  } else {
+    // auto-subject: perceptual YCbCr perimeter model + 4-sweep geodesic propagation
+    const ys = new Float32Array(n);
+    const cbs = new Float32Array(n);
+    const crs = new Float32Array(n);
+
+    for (let i = 0; i < n; i++) {
+      const c = i * 4;
+      const [y, cb, cr] = rgbToYCbCr(
+        (rgba[c] ?? 0) / 255,
+        (rgba[c + 1] ?? 0) / 255,
+        (rgba[c + 2] ?? 0) / 255,
+      );
+      ys[i] = y;
+      cbs[i] = cb;
+      crs[i] = cr;
+    }
+
+    // Average top, left, and right border pixels for background estimate
+    let sumY = 0;
+    let sumCb = 0;
+    let sumCr = 0;
+    let borderCount = 0;
+    const addSample = (idx: number) => {
+      sumY += ys[idx];
+      sumCb += cbs[idx];
+      sumCr += crs[idx];
+      borderCount++;
+    };
+    for (let x = 0; x < width; x++) addSample(x);
+    for (let y = 1; y < Math.floor(height * 0.85); y++) {
+      addSample(y * width);
+      addSample(y * width + (width - 1));
+    }
+    const bgY = sumY / Math.max(1, borderCount);
+    const bgCb = sumCb / Math.max(1, borderCount);
+    const bgCr = sumCr / Math.max(1, borderCount);
+
+    const colorDist = (i: number, j: number): number => {
+      const dy = ys[i] - ys[j];
+      const dcb = cbs[i] - cbs[j];
+      const dcr = crs[i] - crs[j];
+      return Math.sqrt(dy * dy * 0.65 + dcb * dcb * 1.4 + dcr * dcr * 1.4);
+    };
+
+    const geo = new Float32Array(n).fill(4);
+    // Seed top, left, right borders proportional to how well they match estimated background
+    for (let x = 0; x < width; x++) {
+      const d = Math.hypot((ys[x] - bgY) * 0.8, cbs[x] - bgCb, crs[x] - bgCr);
+      geo[x] = d < 0.25 ? d * 0.4 : 0.6;
+    }
+    for (let y = 0; y < height; y++) {
+      const l = y * width;
+      const r = y * width + (width - 1);
+      const dl = Math.hypot((ys[l] - bgY) * 0.8, cbs[l] - bgCb, crs[l] - bgCr);
+      const dr = Math.hypot((ys[r] - bgY) * 0.8, cbs[r] - bgCb, crs[r] - bgCr);
+      geo[l] = Math.min(geo[l], dl < 0.25 ? dl * 0.4 : 0.6);
+      geo[r] = Math.min(geo[r], dr < 0.25 ? dr * 0.4 : 0.6);
+    }
+
+    // 4 directional Chamfer geodesic sweeps keep interior holes filled
+    const relax = (idx: number, nb: number, stepScale: number) => {
+      const candidate = geo[nb] + colorDist(idx, nb) * stepScale;
+      if (candidate < geo[idx]) geo[idx] = candidate;
+    };
+
+    for (let pass = 0; pass < 2; pass++) {
+      for (let y = 1; y < height; y++) {
+        for (let x = 1; x < width; x++) {
+          const i = y * width + x;
+          relax(i, i - 1, 1.0);
+          relax(i, i - width, 1.0);
+          relax(i, i - width - 1, 1.35);
+        }
+      }
+      for (let y = height - 2; y >= 0; y--) {
+        for (let x = width - 2; x >= 0; x--) {
+          const i = y * width + x;
+          relax(i, i + 1, 1.0);
+          relax(i, i + width, 1.0);
+          relax(i, i + width + 1, 1.35);
+        }
+      }
+    }
+
+    for (let y = 0; y < height; y++) {
+      const ny = y / Math.max(1, height - 1) - 0.56;
+      for (let x = 0; x < width; x++) {
+        const i = y * width + x;
+        const nx = x / Math.max(1, width - 1) - 0.5;
+        const bgDiff = Math.hypot(
+          (ys[i] - bgY) * 0.82,
+          (cbs[i] - bgCb) * 1.25,
+          (crs[i] - bgCr) * 1.25,
+        );
+        const prior = Math.max(0, 1 - Math.hypot(nx * 1.15, ny * 0.88) * 1.28) * cpWeight * 0.26;
+        const score = Math.min(1, geo[i] * 0.72 + bgDiff * 0.65 + prior);
+        raw[i] = smoothstep(options.threshold, options.threshold + softness, score);
+      }
+    }
   }
-  return `900 ${pxSize}px "Inter", system-ui, sans-serif`;
+
+  // 1-pass 3x3 edge-smoothing box filter + optional inversion
+  const out = new Uint8ClampedArray(n);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      let acc = 0;
+      let cnt = 0;
+      for (let oy = -1; oy <= 1; oy++) {
+        const yy = y + oy;
+        if (yy < 0 || yy >= height) continue;
+        for (let ox = -1; ox <= 1; ox++) {
+          const xx = x + ox;
+          if (xx < 0 || xx >= width) continue;
+          acc += raw[yy * width + xx];
+          cnt++;
+        }
+      }
+      const alpha = acc / Math.max(1, cnt);
+      const finalAlpha = options.invertMask ? 1 - alpha : alpha;
+      out[y * width + x] = Math.max(0, Math.min(255, Math.round(finalAlpha * 255)));
+    }
+  }
+
+  return out;
+}
+
+function getHeadlineFont(fontFamily: DepthFontFamily, pxSize: number): string {
+  if (fontFamily === 'JetBrains Mono' || fontFamily === 'IBM Plex Mono') {
+    const face = fontFamily === 'IBM Plex Mono' ? '"IBM Plex Mono"' : '"JetBrains Mono"';
+    return `700 ${pxSize}px ${face}, monospace`;
+  }
+  const face =
+    fontFamily === 'Clash Grotesk'
+      ? '"Clash Grotesk", "Switzer"'
+      : fontFamily === 'Switzer'
+        ? '"Switzer"'
+        : '"Inter"';
+  return `800 ${pxSize}px ${face}, system-ui, sans-serif`;
+}
+
+function measureTrackedLine(
+  ctx: OffscreenCanvasRenderingContext2D,
+  line: string,
+  pxSize: number,
+  trackingEm: number,
+): number {
+  if (Math.abs(trackingEm) < 0.001) {
+    return ctx.measureText(line).width;
+  }
+  const extra = trackingEm * pxSize;
+  const chars = Array.from(line);
+  return (
+    chars.reduce((acc, ch) => acc + ctx.measureText(ch).width, 0) +
+    Math.max(0, chars.length - 1) * extra
+  );
 }
 
 function drawTrackedLine(
@@ -572,71 +775,179 @@ export const depthHeadlineEffect: Effect<DepthHeadlineParams> = {
 
     const p = ctx.params;
     const layout = computeDepthHeadlineLayout(width, height, p);
-    const headlineFont = getHeadlineFont(p.fontFamily, layout.pxSize);
 
     outCtx.clearRect(0, 0, width, height);
     outCtx.drawImage(ctx.source, 0, 0, width, height);
 
-    const dimAlpha = Math.max(0, Math.min(1, p.backdropDim / 100));
+    // 1. Subtle localized editorial scrim behind the headline band (avoids hard cutout brightness jumps)
+    const dimAlpha = Math.max(0, Math.min(0.75, p.backdropDim / 100));
     if (dimAlpha > 0) {
-      outCtx.fillStyle = `rgba(9, 9, 11, ${dimAlpha})`;
+      const bandRadius = Math.max(height * 0.25, layout.lines.length * layout.lineH * 1.1);
+      const grad = outCtx.createLinearGradient(
+        0,
+        Math.max(0, layout.centerY - bandRadius),
+        0,
+        Math.min(height, layout.centerY + bandRadius),
+      );
+      grad.addColorStop(0, 'rgba(9, 9, 11, 0)');
+      grad.addColorStop(0.5, `rgba(9, 9, 11, ${dimAlpha})`);
+      grad.addColorStop(1, 'rgba(9, 9, 11, 0)');
+      outCtx.fillStyle = grad;
       outCtx.fillRect(0, 0, width, height);
     }
 
-    outCtx.save();
-    outCtx.globalCompositeOperation = p.blendMode === 'normal' ? 'source-over' : p.blendMode;
-    outCtx.fillStyle = p.headlineColor;
-    outCtx.textAlign = 'center';
-    outCtx.textBaseline = 'middle';
-
-    if (layout.subtext) {
-      outCtx.font = `600 ${layout.subSize}px "JetBrains Mono", monospace`;
-      drawTrackedLine(
-        outCtx,
-        layout.subtext.toUpperCase(),
-        layout.centerX,
-        layout.kickerY,
-        layout.subSize,
-        0.18,
-      );
-    }
-
-    outCtx.font = headlineFont;
-    for (let i = 0; i < layout.lines.length; i++) {
-      drawTrackedLine(
-        outCtx,
-        layout.lines[i],
-        layout.centerX,
-        layout.startY + i * layout.lineH,
-        layout.pxSize,
-        p.tracking,
-      );
-    }
-    outCtx.restore();
-
+    // 2. Build clean border-connected foreground mask at working resolution
+    let maskCanvas: OffscreenCanvas | null = null;
     if (p.depthMix > 0 || p.previewMask) {
-      const fgCanvas = new OffscreenCanvas(width, height);
-      runFragmentShader({
-        source: ctx.source,
-        fragmentSource: SUBJECT_CUTOUT_FRAG,
-        out: fgCanvas,
-        mask: ctx.mask,
-        scope: ctx.scope,
-        uniforms: buildDepthCutoutUniforms(p),
-      });
-      outCtx.save();
-      outCtx.globalAlpha = p.previewMask ? 1 : p.depthMix;
-      if (!p.previewMask && p.subjectShadow > 0) {
-        const shadowAlpha = Math.max(0, Math.min(1, p.subjectShadow / 100));
-        outCtx.shadowColor = `rgba(0, 0, 0, ${shadowAlpha})`;
-        outCtx.shadowBlur = 24 * layout.scale;
-        outCtx.shadowOffsetX = 0;
-        outCtx.shadowOffsetY = 8 * layout.scale;
+      const maxDim = 240;
+      const mScale = Math.min(1, maxDim / Math.max(width, height));
+      const mw = Math.max(16, Math.round(width * mScale));
+      const mh = Math.max(16, Math.round(height * mScale));
+      const sampleCanvas = new OffscreenCanvas(mw, mh);
+      const sCtx = sampleCanvas.getContext('2d');
+      if (sCtx) {
+        sCtx.drawImage(ctx.source, 0, 0, mw, mh);
+        const srcData = sCtx.getImageData(0, 0, mw, mh).data;
+        const alphaBytes = computeSubjectAlphaMask(srcData, mw, mh, {
+          mode: p.cutoutMode,
+          threshold: p.threshold,
+          edgeSoftness: p.edgeSoftness,
+          centerPrior: p.centerPrior,
+          invertMask: p.invertMask,
+        });
+
+        maskCanvas = new OffscreenCanvas(mw, mh);
+        const mCtx = maskCanvas.getContext('2d');
+        if (mCtx) {
+          const outMask = mCtx.createImageData(mw, mh);
+          for (let i = 0; i < alphaBytes.length; i++) {
+            const pIdx = i * 4;
+            outMask.data[pIdx] = 0;
+            outMask.data[pIdx + 1] = 0;
+            outMask.data[pIdx + 2] = 0;
+            outMask.data[pIdx + 3] = alphaBytes[i];
+          }
+          mCtx.putImageData(outMask, 0, 0);
+        }
       }
-      outCtx.drawImage(fgCanvas, 0, 0, width, height);
+    }
+
+    // 3. Auto-fit headline size so wide copy never clips off canvas edges
+    const fitProbe = new OffscreenCanvas(16, 16).getContext('2d');
+    let fittedPx = layout.pxSize;
+    if (fitProbe && layout.lines.length > 0) {
+      fitProbe.font = getHeadlineFont(p.fontFamily, fittedPx);
+      const widest = Math.max(
+        ...layout.lines.map((line) => measureTrackedLine(fitProbe, line, fittedPx, p.tracking)),
+      );
+      if (widest > width * 0.92 && widest > 0) {
+        fittedPx *= (width * 0.92) / widest;
+      }
+    }
+    const fittedLineH = fittedPx * p.lineHeight;
+    const fittedStartY = layout.centerY - (layout.lines.length - 1) * fittedLineH * 0.5;
+    const fittedEndY = fittedStartY + (layout.lines.length - 1) * fittedLineH;
+    const fittedKickerY =
+      layout.kickerPos === 'bottom'
+        ? fittedEndY + fittedLineH * 0.68
+        : fittedStartY - fittedLineH * 0.68;
+    const headlineFont = getHeadlineFont(p.fontFamily, fittedPx);
+
+    // 4. Render headline + kicker onto dedicated text layer, then cast subject shadow strictly onto letters
+    const textCanvas = new OffscreenCanvas(width, height);
+    const tCtx = textCanvas.getContext('2d');
+    if (tCtx) {
+      tCtx.fillStyle = p.headlineColor;
+      tCtx.textAlign = 'center';
+      tCtx.textBaseline = 'middle';
+
+      if (layout.subtext) {
+        tCtx.font = `600 ${layout.subSize}px "IBM Plex Mono", "JetBrains Mono", monospace`;
+        drawTrackedLine(
+          tCtx,
+          layout.subtext.toUpperCase(),
+          layout.centerX,
+          fittedKickerY,
+          layout.subSize,
+          0.18,
+        );
+        if (p.showMastheadRule) {
+          const ruleY =
+            layout.kickerPos === 'bottom'
+              ? fittedKickerY - layout.subSize * 1.15
+              : fittedKickerY + layout.subSize * 1.15;
+          const ruleW = Math.min(width * 0.56, Math.max(160 * layout.scale, fittedPx * 2.2));
+          tCtx.save();
+          tCtx.globalAlpha = 0.55;
+          tCtx.fillRect(layout.centerX - ruleW * 0.5, ruleY, ruleW, Math.max(1, 1.5 * layout.scale));
+          tCtx.restore();
+        }
+      }
+
+      tCtx.font = headlineFont;
+      for (let i = 0; i < layout.lines.length; i++) {
+        drawTrackedLine(
+          tCtx,
+          layout.lines[i],
+          layout.centerX,
+          fittedStartY + i * fittedLineH,
+          fittedPx,
+          p.tracking,
+        );
+      }
+
+      // Physical cast shadow strictly onto the headline pixels (never creating a dirty halo around the background)
+      if (maskCanvas && p.subjectShadow > 0 && p.depthMix > 0 && !p.previewMask) {
+        const shadowStrength = Math.max(0, Math.min(0.85, (p.subjectShadow / 100) * 0.72));
+        tCtx.save();
+        tCtx.globalCompositeOperation = 'source-atop';
+        const offsets: ReadonlyArray<[number, number, number]> = [
+          [-4 * layout.scale, 8 * layout.scale, 0.3],
+          [0, 12 * layout.scale, 0.5],
+          [4 * layout.scale, 8 * layout.scale, 0.3],
+        ];
+        for (const [ox, oy, weight] of offsets) {
+          tCtx.globalAlpha = shadowStrength * weight;
+          tCtx.drawImage(maskCanvas, ox, oy, width, height);
+        }
+        tCtx.restore();
+      }
+
+      outCtx.save();
+      outCtx.globalCompositeOperation = p.blendMode === 'normal' ? 'source-over' : p.blendMode;
+      outCtx.drawImage(textCanvas, 0, 0);
       outCtx.restore();
     }
 
+    // 5. Composite crisp foreground subject over headline (or cyan rubylith mask preview)
+    if (maskCanvas && (p.depthMix > 0 || p.previewMask)) {
+      if (p.previewMask) {
+        const previewCanvas = new OffscreenCanvas(width, height);
+        const pCtx = previewCanvas.getContext('2d');
+        if (pCtx) {
+          pCtx.fillStyle = 'rgba(56, 189, 248, 0.65)';
+          pCtx.fillRect(0, 0, width, height);
+          pCtx.globalCompositeOperation = 'destination-in';
+          pCtx.drawImage(maskCanvas, 0, 0, width, height);
+          outCtx.drawImage(previewCanvas, 0, 0);
+        }
+      } else {
+        const fgCanvas = new OffscreenCanvas(width, height);
+        const fgCtx = fgCanvas.getContext('2d');
+        if (fgCtx) {
+          fgCtx.drawImage(ctx.source, 0, 0, width, height);
+          fgCtx.globalCompositeOperation = 'destination-in';
+          fgCtx.drawImage(maskCanvas, 0, 0, width, height);
+
+          outCtx.save();
+          outCtx.globalAlpha = p.depthMix;
+          outCtx.drawImage(fgCanvas, 0, 0, width, height);
+          outCtx.restore();
+        }
+      }
+    }
+
+    // 6. Optional front outline stroke in front of subject
     if (p.frontOutline > 0 && !p.previewMask) {
       outCtx.save();
       outCtx.strokeStyle = p.frontOutlineColor;
@@ -651,8 +962,8 @@ export const depthHeadlineEffect: Effect<DepthHeadlineParams> = {
           outCtx,
           layout.lines[i],
           layout.centerX,
-          layout.startY + i * layout.lineH,
-          layout.pxSize,
+          fittedStartY + i * fittedLineH,
+          fittedPx,
           p.tracking,
           'stroke',
         );

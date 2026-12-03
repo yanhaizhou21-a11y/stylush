@@ -3,6 +3,7 @@ import { sanitizeParams, validateParamDefaults } from '../core/paramSchema';
 import {
   buildDepthCutoutUniforms,
   computeDepthHeadlineLayout,
+  computeSubjectAlphaMask,
   DEPTH_HEADLINE_DEFAULTS,
   DEPTH_HEADLINE_PRESETS,
   DEPTH_HEADLINE_SCHEMA,
@@ -103,5 +104,86 @@ describe('depthHeadline', () => {
 
     expect(bottomLayout.kickerY).toBeGreaterThan(bottomLayout.endY);
     expect(bottomLayout.kickerY).toBeCloseTo(675 + 150 * 0.68, 5);
+  });
+});
+
+describe('computeSubjectAlphaMask', () => {
+  it('separates a centered foreground block from uniform perimeter background in auto-subject mode', () => {
+    const w = 24;
+    const h = 24;
+    const rgba = new Uint8ClampedArray(w * h * 4);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const i = (y * w + x) * 4;
+        const isSubject = x >= 8 && x <= 16 && y >= 6 && y <= 18;
+        rgba[i] = isSubject ? 220 : 24;
+        rgba[i + 1] = isSubject ? 60 : 32;
+        rgba[i + 2] = isSubject ? 48 : 44;
+        rgba[i + 3] = 255;
+      }
+    }
+
+    const mask = computeSubjectAlphaMask(rgba, w, h, {
+      mode: 'auto-subject',
+      threshold: 0.28,
+      edgeSoftness: 0.12,
+      centerPrior: 55,
+      invertMask: false,
+    });
+
+    expect(mask[12 * w + 12]).toBeGreaterThan(200);
+    expect(mask[0]).toBeLessThan(40);
+    expect(mask[w - 1]).toBeLessThan(40);
+  });
+
+  it('keys silhouettes in luma-dark and flips symmetrically when invertMask is true', () => {
+    const w = 12;
+    const h = 12;
+    const rgba = new Uint8ClampedArray(w * h * 4);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const i = (y * w + x) * 4;
+        const val = x < 6 ? 20 : 240;
+        rgba[i] = val;
+        rgba[i + 1] = val;
+        rgba[i + 2] = val;
+        rgba[i + 3] = 255;
+      }
+    }
+
+    const normal = computeSubjectAlphaMask(rgba, w, h, {
+      mode: 'luma-dark',
+      threshold: 0.4,
+      edgeSoftness: 0.08,
+      centerPrior: 0,
+      invertMask: false,
+    });
+    const inverted = computeSubjectAlphaMask(rgba, w, h, {
+      mode: 'luma-dark',
+      threshold: 0.4,
+      edgeSoftness: 0.08,
+      centerPrior: 0,
+      invertMask: true,
+    });
+
+    expect(normal[6 * w + 1]).toBeGreaterThan(220);
+    expect(normal[6 * w + 10]).toBeLessThan(30);
+    expect(normal[6 * w + 1] + inverted[6 * w + 1]).toBe(255);
+  });
+
+  it('creates clean vertical foreground split in horizon-split mode', () => {
+    const w = 10;
+    const h = 20;
+    const rgba = new Uint8ClampedArray(w * h * 4).fill(128);
+    const mask = computeSubjectAlphaMask(rgba, w, h, {
+      mode: 'horizon-split',
+      threshold: 0.4,
+      edgeSoftness: 0.04,
+      centerPrior: 0,
+      invertMask: false,
+    });
+
+    expect(mask[1 * w + 5]).toBe(0);
+    expect(mask[18 * w + 5]).toBe(255);
   });
 });
