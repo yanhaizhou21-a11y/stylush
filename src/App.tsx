@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef } from 'react';
-import type { ToolCatalogItem } from './catalog/toolCatalog';
+import { getToolByEffectId, type ToolCatalogItem } from './catalog/toolCatalog';
 import { generateBotanicalDemo, generateCrosswalkDemo } from './core/demoImages';
 import { normalizeWorkingBitmap, resolveCanvasSize } from './core/layerStack';
 import { MaskProvider } from './core/maskProvider';
+import { buildToolPath, getDocumentTitle, parseRoute } from './core/router';
 import type { FragmentSlitParams } from './effects/fragmentSlit';
 import {
   ASPECT_MAP,
@@ -97,7 +98,7 @@ export function App() {
     [setSources, triggerScanAnimation, showToast],
   );
 
-  // Initialize MaskProvider, hydrate URL hash if present, and load initial demo.
+  // Initialize MaskProvider, hydrate URL hash or route path, and load initial demo.
   useEffect(() => {
     const provider = new MaskProvider();
     maskProviderRef.current = provider;
@@ -107,14 +108,53 @@ export function App() {
       replaceLayers(hashLayers, false);
       setView('studio');
       showToast('Restored preset from URL');
+      void loadDemo('botanical', true);
+    } else {
+      const route = parseRoute(window.location.pathname);
+      if (route.view === 'studio' && route.tool.effectId) {
+        openToolInStudio(route.tool.effectId);
+        void loadDemo(route.tool.defaultDemo ?? 'botanical', true);
+      } else {
+        if (route.view === 'unknown') {
+          window.history.replaceState(null, '', '/');
+          showToast('Tool not found. Showing all tools.');
+        }
+        void loadDemo('botanical', true);
+      }
     }
 
-    void loadDemo('botanical', true);
     return () => {
       provider.dispose();
       maskProviderRef.current = null;
     };
-  }, [loadDemo, replaceLayers, setView, showToast]);
+  }, [loadDemo, openToolInStudio, replaceLayers, setView, showToast]);
+
+  // Keep browser Back/Forward navigation synced with view and active tool.
+  useEffect(() => {
+    const onPopState = () => {
+      const route = parseRoute(window.location.pathname);
+      if (route.view === 'studio' && route.tool.effectId) {
+        openToolInStudio(route.tool.effectId);
+      } else {
+        setView('index');
+      }
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [openToolInStudio, setView]);
+
+  // Sync browser tab title to the active route or selected layer.
+  useEffect(() => {
+    if (view === 'index') {
+      document.title = getDocumentTitle({ view: 'index' });
+      return;
+    }
+    const activeLayer = layers.find((l) => l.id === selectedLayerId) ?? layers[0];
+    const tool = activeLayer ? getToolByEffectId(activeLayer.effectId) : undefined;
+    document.title = tool
+      ? getDocumentTitle({ view: 'studio', tool })
+      : 'Studio | Stylush';
+  }, [view, layers, selectedLayerId]);
 
   // Studio keyboard shortcuts: Undo/Redo + Space for New Variation.
   useEffect(() => {
@@ -272,6 +312,10 @@ export function App() {
     (item: ToolCatalogItem) => {
       if (item.status !== 'live' || !item.effectId) return;
       openToolInStudio(item.effectId);
+      const nextPath = buildToolPath(item.slug);
+      if (window.location.pathname !== nextPath) {
+        window.history.pushState(null, '', nextPath);
+      }
       if (
         activeDemo !== 'upload' &&
         item.defaultDemo &&
@@ -282,6 +326,13 @@ export function App() {
     },
     [activeDemo, loadDemo, openToolInStudio],
   );
+
+  const handleGoToIndex = useCallback(() => {
+    setView('index');
+    if (window.location.pathname !== '/' || window.location.hash) {
+      window.history.pushState(null, '', '/');
+    }
+  }, [setView]);
 
   const handleExportPng = useCallback(
     async (scale: ExportScale) => {
@@ -395,6 +446,7 @@ export function App() {
         <IndexView onOpenTool={handleOpenTool} />
       ) : (
         <StudioView
+          onGoToIndex={handleGoToIndex}
           onUploadFile={(f) => void handleUploadFile(f)}
           onLoadDemo={(d) => void loadDemo(d)}
           onExportPng={handleExportPng}

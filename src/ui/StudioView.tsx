@@ -11,6 +11,7 @@ import { PresetPanel } from './PresetPanel';
 export type ExportScale = 1 | 2 | 4;
 
 interface StudioViewProps {
+  onGoToIndex: () => void;
   onUploadFile: (file: File) => void;
   onLoadDemo: (demo: 'botanical' | 'crosswalk') => void;
   onExportPng: (scale: ExportScale) => Promise<void>;
@@ -21,6 +22,7 @@ interface StudioViewProps {
 }
 
 export function StudioView({
+  onGoToIndex,
   onUploadFile,
   onLoadDemo,
   onExportPng,
@@ -43,7 +45,7 @@ export function StudioView({
   const masksByLayerId = useStudioStore((s) => s.masksByLayerId);
   const renderTimeMs = useStudioStore((s) => s.renderTimeMs);
 
-  const goToIndex = () => useStudioStore.getState().setView('index');
+  const goToIndex = onGoToIndex;
   const toggleTheme = useStudioStore((s) => s.toggleTheme);
   const setLayerSeed = useStudioStore((s) => s.setLayerSeed);
   const triggerScanAnimation = useStudioStore((s) => s.triggerScanAnimation);
@@ -129,13 +131,12 @@ export function StudioView({
         }}
       />
 
-      {/* MOBILE / TABLET TOP BAR (< 1024px) */}
-      <header className="lg:hidden h-14 px-3 border-b border-[var(--border-hairline)] bg-[var(--bg-panel)] flex items-center justify-between gap-2 shrink-0">
+      <header className="lg:hidden min-h-14 py-1.5 px-3 border-b border-[var(--border-hairline)] bg-[var(--bg-panel)] flex items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-2 min-w-0">
           <button
             type="button"
             onClick={goToIndex}
-            className="min-h-[40px] px-3 rounded-full border border-[var(--border-strong)] font-mono text-[10px] uppercase tracking-wider text-[var(--ink-primary)] shrink-0"
+            className="min-h-[44px] px-3 rounded-md border border-[var(--border-strong)] font-mono text-[10px] uppercase tracking-wider text-[var(--ink-primary)] shrink-0"
           >
             ← Tools
           </button>
@@ -148,7 +149,7 @@ export function StudioView({
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="min-h-[40px] px-3 rounded-full border border-[var(--border-strong)] font-mono text-[10px] uppercase tracking-wider"
+            className="min-h-[44px] px-3 rounded-md border border-[var(--border-strong)] font-mono text-[10px] uppercase tracking-wider"
           >
             Upload
           </button>
@@ -156,30 +157,35 @@ export function StudioView({
             type="button"
             disabled={isExporting}
             onClick={() => void handleExportClick()}
-            className="min-h-[40px] px-3.5 rounded-full bg-[var(--ink-primary)] text-[var(--bg-page)] font-mono text-[10px] font-semibold uppercase tracking-wider disabled:opacity-50"
+            className="min-h-[44px] px-3.5 rounded-md bg-[var(--ink-primary)] text-[var(--bg-page)] font-mono text-[10px] font-semibold uppercase tracking-wider disabled:opacity-50"
           >
             {isExporting ? 'Export…' : 'Export'}
           </button>
         </div>
       </header>
 
-      {/* DESKTOP 3-ZONE / MOBILE STACKED WORKSPACE */}
       <div className="flex-1 flex flex-col lg:grid lg:grid-cols-[300px_minmax(0,1fr)_250px] min-h-0">
-        {/* LEFT RAIL (Desktop Controls) */}
         <aside className="hidden lg:flex flex-col border-r border-[var(--border-hairline)] bg-[var(--bg-panel)] min-h-0">
           <div className="p-4 border-b border-[var(--border-hairline)] space-y-3 shrink-0">
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-baseline gap-2 min-w-0">
-                <span className="text-base font-bold tracking-tight">stylush</span>
+              <div className="flex items-center gap-2 min-w-0">
+                <img
+                  src="/icon.svg"
+                  alt=""
+                  width={18}
+                  height={18}
+                  className="w-[18px] h-[18px] rounded-sm shrink-0"
+                />
+                <span className="font-display text-base font-bold tracking-tight">stylush</span>
                 <span className="font-mono text-[10px] uppercase tracking-widest text-[var(--ink-muted)] truncate">
-                  — {selectedLayer?.name ?? 'STUDIO'}
+                  / {selectedLayer?.name ?? 'STUDIO'}
                 </span>
               </div>
               <button
                 type="button"
                 onClick={toggleTheme}
                 title="Toggle Paper / Darkroom theme"
-                className="px-2 py-1 rounded-full border border-[var(--border-strong)] font-mono text-[9px] uppercase tracking-wider text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] shrink-0"
+                className="px-2.5 py-1 rounded-full border border-[var(--border-strong)] font-mono text-[9px] uppercase tracking-wider text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] shrink-0"
               >
                 {theme === 'paper' ? 'DARK' : 'PAPER'}
               </button>
@@ -189,14 +195,14 @@ export function StudioView({
               <button
                 type="button"
                 onClick={goToIndex}
-                className="px-3 py-1.5 rounded-full border border-[var(--border-strong)] font-mono text-[10px] uppercase tracking-wider text-[var(--ink-primary)] hover:bg-[var(--bg-surface)] transition"
+                className="px-3 py-1.5 rounded-md border border-[var(--border-strong)] font-mono text-[10px] uppercase tracking-wider text-[var(--ink-primary)] hover:bg-[var(--bg-surface)] transition"
               >
                 ← ALL TOOLS
               </button>
               <button
                 type="button"
                 onClick={onShareUrl}
-                className="px-3 py-1.5 rounded-full border border-[var(--border-hairline)] font-mono text-[10px] uppercase tracking-wider text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:border-[var(--border-strong)] transition"
+                className="px-3 py-1.5 rounded-md border border-[var(--border-hairline)] font-mono text-[10px] uppercase tracking-wider text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:border-[var(--border-strong)] transition"
               >
                 COPY LINK
               </button>
@@ -293,19 +299,19 @@ export function StudioView({
               >
                 <Select.Trigger
                   aria-label="Export scale"
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-strong)] font-mono text-[10px] text-[var(--ink-primary)] outline-none"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[var(--bg-elevated)] border border-[var(--border-strong)] font-mono text-[10px] text-[var(--ink-primary)] focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
                 >
                   <Select.Value />
                   <Select.Icon className="text-[var(--ink-muted)]">▾</Select.Icon>
                 </Select.Trigger>
                 <Select.Portal>
-                  <Select.Content className="z-50 overflow-hidden rounded-md bg-[var(--bg-elevated)] border border-[var(--border-strong)] shadow-xl">
+                  <Select.Content className="z-50 overflow-hidden rounded-md bg-[var(--bg-elevated)] border border-[var(--border-strong)]">
                     <Select.Viewport className="p-1">
                       {(['1', '2', '4'] as const).map((val) => (
                         <Select.Item
                           key={val}
                           value={val}
-                          className="px-2.5 py-1.5 rounded text-xs font-mono text-[var(--ink-primary)] cursor-pointer outline-none data-[highlighted]:bg-[var(--bg-surface)]"
+                          className="px-2.5 py-1.5 rounded text-xs font-mono text-[var(--ink-primary)] cursor-pointer focus:outline-none data-[highlighted]:bg-[var(--bg-surface)]"
                         >
                           <Select.ItemText>{val}× PNG</Select.ItemText>
                         </Select.Item>
@@ -320,7 +326,7 @@ export function StudioView({
               type="button"
               disabled={isExporting}
               onClick={() => void handleExportClick()}
-              className="w-full py-2.5 px-4 rounded-full border border-[var(--ink-primary)] bg-[var(--ink-primary)] text-[var(--bg-page)] font-mono text-[11px] font-semibold uppercase tracking-widest hover:opacity-90 disabled:opacity-50 transition"
+              className="w-full py-2.5 px-4 rounded-md border border-[var(--ink-primary)] bg-[var(--ink-primary)] text-[var(--bg-page)] font-mono text-[11px] font-semibold uppercase tracking-widest hover:opacity-90 disabled:opacity-50 transition"
             >
               {isExporting ? 'EXPORTING…' : 'EXPORT PNG'}
             </button>
@@ -330,7 +336,7 @@ export function StudioView({
                 type="button"
                 disabled={isExportingPsd}
                 onClick={() => void handleExportPsdClick()}
-                className="py-1.5 px-2 rounded-full border border-[var(--border-strong)] font-mono text-[10px] uppercase tracking-wider text-[var(--ink-primary)] hover:bg-[var(--bg-surface)] disabled:opacity-50 transition"
+                className="py-1.5 px-2 rounded-md border border-[var(--border-strong)] font-mono text-[10px] uppercase tracking-wider text-[var(--ink-primary)] hover:bg-[var(--bg-surface)] disabled:opacity-50 transition"
               >
                 {isExportingPsd ? 'PSD…' : 'PSD'}
               </button>
@@ -338,14 +344,14 @@ export function StudioView({
                 type="button"
                 disabled={isExportingWebm}
                 onClick={() => void handleExportWebmClick()}
-                className="py-1.5 px-2 rounded-full border border-[var(--border-strong)] font-mono text-[10px] uppercase tracking-wider text-[var(--ink-primary)] hover:bg-[var(--bg-surface)] disabled:opacity-50 transition"
+                className="py-1.5 px-2 rounded-md border border-[var(--border-strong)] font-mono text-[10px] uppercase tracking-wider text-[var(--ink-primary)] hover:bg-[var(--bg-surface)] disabled:opacity-50 transition"
               >
                 {isExportingWebm ? 'REC…' : 'WEBM'}
               </button>
               <button
                 type="button"
                 onClick={() => batchInputRef.current?.click()}
-                className="py-1.5 px-2 rounded-full border border-[var(--border-strong)] font-mono text-[10px] uppercase tracking-wider text-[var(--ink-primary)] hover:bg-[var(--bg-surface)] transition"
+                className="py-1.5 px-2 rounded-md border border-[var(--border-strong)] font-mono text-[10px] uppercase tracking-wider text-[var(--ink-primary)] hover:bg-[var(--bg-surface)] transition"
               >
                 BATCH
               </button>
@@ -353,13 +359,12 @@ export function StudioView({
           </div>
         </aside>
 
-        {/* MOBILE / TABLET INSPECTOR (< 1024px) */}
         <section className="lg:hidden border-t border-[var(--border-hairline)] bg-[var(--bg-panel)]">
           <div className="p-3 border-b border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-2">
             <button
               type="button"
               onClick={handleNewVariation}
-              className="min-h-[44px] px-4 rounded-full bg-[var(--ink-primary)] text-[var(--bg-page)] font-mono text-[11px] font-semibold uppercase tracking-wider"
+              className="min-h-[44px] px-4 rounded-md bg-[var(--ink-primary)] text-[var(--bg-page)] font-mono text-[11px] font-semibold uppercase tracking-wider"
             >
               ↻ New Variation ({selectedLayer?.seed ?? 4091})
             </button>
@@ -374,7 +379,7 @@ export function StudioView({
               <button
                 type="button"
                 onClick={onShareUrl}
-                className="min-h-[44px] px-3 rounded-full border border-[var(--border-strong)] font-mono text-[10px] uppercase"
+                className="min-h-[44px] px-3 rounded-md border border-[var(--border-strong)] font-mono text-[10px] uppercase"
               >
                 Share
               </button>
@@ -385,32 +390,32 @@ export function StudioView({
             <Tabs.List className="grid grid-cols-3 border-b border-[var(--border-hairline)]">
               <Tabs.Trigger
                 value="controls"
-                className="min-h-[44px] font-mono text-[11px] uppercase tracking-wider text-[var(--ink-muted)] data-[state=active]:text-[var(--ink-primary)] data-[state=active]:border-b-2 data-[state=active]:border-[var(--ink-primary)]"
+                className="min-h-[44px] font-mono text-[11px] uppercase tracking-wider text-[var(--ink-muted)] data-[state=active]:text-[var(--ink-primary)] data-[state=active]:border-b-2 data-[state=active]:border-[var(--accent)]"
               >
                 Controls
               </Tabs.Trigger>
               <Tabs.Trigger
                 value="layers"
-                className="min-h-[44px] font-mono text-[11px] uppercase tracking-wider text-[var(--ink-muted)] data-[state=active]:text-[var(--ink-primary)] data-[state=active]:border-b-2 data-[state=active]:border-[var(--ink-primary)]"
+                className="min-h-[44px] font-mono text-[11px] uppercase tracking-wider text-[var(--ink-muted)] data-[state=active]:text-[var(--ink-primary)] data-[state=active]:border-b-2 data-[state=active]:border-[var(--accent)]"
               >
                 Layers ({layers.length})
               </Tabs.Trigger>
               <Tabs.Trigger
                 value="presets"
-                className="min-h-[44px] font-mono text-[11px] uppercase tracking-wider text-[var(--ink-muted)] data-[state=active]:text-[var(--ink-primary)] data-[state=active]:border-b-2 data-[state=active]:border-[var(--ink-primary)]"
+                className="min-h-[44px] font-mono text-[11px] uppercase tracking-wider text-[var(--ink-muted)] data-[state=active]:text-[var(--ink-primary)] data-[state=active]:border-b-2 data-[state=active]:border-[var(--accent)]"
               >
                 Presets
               </Tabs.Trigger>
             </Tabs.List>
 
             <div className="p-4">
-              <Tabs.Content value="controls" className="outline-none">
+              <Tabs.Content value="controls" className="focus-visible:ring-2 focus-visible:ring-[var(--accent)] rounded-md">
                 <ParamControls />
               </Tabs.Content>
-              <Tabs.Content value="layers" className="outline-none">
+              <Tabs.Content value="layers" className="focus-visible:ring-2 focus-visible:ring-[var(--accent)] rounded-md">
                 <LayerList />
               </Tabs.Content>
-              <Tabs.Content value="presets" className="outline-none space-y-4">
+              <Tabs.Content value="presets" className="focus-visible:ring-2 focus-visible:ring-[var(--accent)] rounded-md space-y-4">
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"

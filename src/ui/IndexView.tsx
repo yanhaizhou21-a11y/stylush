@@ -1,6 +1,10 @@
 import Lenis from 'lenis';
 import 'lenis/dist/lenis.css';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import DecryptedText from '@/components/DecryptedText';
+import GlareHover from '@/components/GlareHover';
+import { LiquidGlassLogo } from '@/components/liquid-glass-logo';
+import Magnet from '@/components/Magnet';
 import { getEffectPreviewUrl } from '../catalog/previewGenerator';
 import { TOOL_CATALOG, type ToolCatalogItem } from '../catalog/toolCatalog';
 import type { EffectCategory } from '../core/types';
@@ -213,14 +217,20 @@ export function IndexView({ onOpenTool }: IndexViewProps) {
   return (
     <div className="min-h-screen bg-[var(--bg-page)] text-[var(--ink-primary)] flex flex-col">
       <div className="flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-7 grid grid-cols-1 md:grid-cols-[200px_minmax(0,1fr)] lg:grid-cols-[220px_minmax(0,1fr)_220px] gap-6 lg:gap-8">
-        {/* LEFT RAIL */}
         <aside className="flex flex-col justify-between gap-6">
           <div className="space-y-6">
-            <div className="flex items-baseline justify-between gap-2">
-              <div className="flex items-baseline gap-2">
-                <span className="text-lg font-bold tracking-tight">stylush</span>
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <img
+                  src="/icon.svg"
+                  alt=""
+                  width={20}
+                  height={20}
+                  className="w-5 h-5 rounded-sm shrink-0"
+                />
+                <span className="font-display text-lg font-bold tracking-tight">stylush</span>
                 <span className="font-mono text-[11px] tracking-widest text-[var(--ink-muted)]">
-                  — INDEX
+                  / <DecryptedText text="INDEX" animateOn="view" speed={45} maxIterations={8} />
                 </span>
               </div>
               <button
@@ -255,9 +265,9 @@ export function IndexView({ onOpenTool }: IndexViewProps) {
                       key={opt.value}
                       type="button"
                       onClick={() => setKindFilter(opt.value)}
-                      className={`min-h-[44px] md:min-h-[30px] px-3 md:px-0 flex items-center justify-between gap-3 rounded-full md:rounded-none border md:border-0 md:border-b border-[var(--border-hairline)] font-mono text-[11px] tracking-wider transition-colors ${
+                      className={`min-h-[44px] md:min-h-[30px] px-3 md:px-0 flex items-center justify-between gap-3 rounded-md md:rounded-none border md:border-0 md:border-b border-[var(--border-hairline)] font-mono text-[11px] tracking-wider transition-colors ${
                         active
-                          ? 'text-[var(--ink-primary)] font-semibold border-[var(--border-strong)]'
+                          ? 'text-[var(--ink-primary)] font-semibold border-[var(--accent)] md:border-[var(--accent)]'
                           : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
                       }`}
                     >
@@ -276,11 +286,17 @@ export function IndexView({ onOpenTool }: IndexViewProps) {
           </p>
         </aside>
 
-        {/* CENTER INDEX TABLE */}
         <main className="min-w-0 flex flex-col gap-5">
-          {/* Filter + Random bar */}
+          <div className="rounded-2xl border border-[var(--border-hairline)] bg-black overflow-hidden">
+            <LiquidGlassLogo
+              logo="/logo.svg"
+              ending="logo"
+              style={{ height: 480 }}
+            />
+          </div>
+
           <div className="flex flex-wrap items-center justify-center gap-2">
-            <div className="flex items-center gap-2 w-full sm:w-auto sm:min-w-[340px] px-3.5 py-2 rounded-full border border-[var(--border-strong)] bg-[var(--bg-elevated)]">
+            <div className="flex items-center gap-2 w-full sm:w-auto sm:min-w-[360px] px-3.5 py-1.5 rounded-md border border-[var(--border-strong)] bg-[var(--bg-panel)] focus-within:ring-2 focus-within:ring-[var(--accent)]">
               <span className="font-mono text-[10px] uppercase tracking-widest text-[var(--ink-muted)] shrink-0">
                 FILTER
               </span>
@@ -292,35 +308,35 @@ export function IndexView({ onOpenTool }: IndexViewProps) {
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="ALL TOOLS"
                 aria-label="Filter tools"
-                className="flex-1 min-w-0 bg-transparent text-xs font-mono text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] outline-none"
+                className="flex-1 min-w-0 min-h-[36px] bg-transparent text-xs font-mono text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none"
               />
               {query && (
                 <button
                   type="button"
                   onClick={() => setQuery('')}
-                  className="font-mono text-[10px] uppercase tracking-wider text-[var(--ink-muted)] hover:text-[var(--ink-primary)] px-1.5 py-1"
+                  className="min-h-[44px] sm:min-h-[32px] font-mono text-[10px] uppercase tracking-wider text-[var(--ink-muted)] hover:text-[var(--ink-primary)] px-2 rounded-md"
                 >
                   CLEAR
                 </button>
               )}
-              <button
-                type="button"
-                onClick={handleRandomLive}
-                className="px-3 py-1.5 rounded-full bg-[var(--ink-primary)] text-[var(--bg-page)] font-mono text-[10px] font-semibold uppercase tracking-wider hover:opacity-90 transition shrink-0"
-              >
-                RANDOM
-              </button>
+              <Magnet padding={48} magnetStrength={3} maxOffset={6}>
+                <button
+                  type="button"
+                  onClick={handleRandomLive}
+                  className="min-h-[44px] sm:min-h-[32px] px-3.5 rounded-md bg-[var(--ink-primary)] text-[var(--bg-page)] font-mono text-[10px] font-semibold uppercase tracking-wider hover:opacity-90 transition shrink-0"
+                >
+                  RANDOM
+                </button>
+              </Magnet>
             </div>
           </div>
 
-          {/* Framed Index Table with architectural registration corners */}
-          <div className="relative p-3 sm:p-5">
-            <span className="pointer-events-none absolute top-0 left-0 w-3 h-3 border-t border-l border-[var(--border-strong)]" />
-            <span className="pointer-events-none absolute top-0 right-0 w-3 h-3 border-t border-r border-[var(--border-strong)]" />
-            <span className="pointer-events-none absolute bottom-0 left-0 w-3 h-3 border-b border-l border-[var(--border-strong)]" />
-            <span className="pointer-events-none absolute bottom-0 right-0 w-3 h-3 border-b border-r border-[var(--border-strong)]" />
+          <div className="relative p-3 sm:p-5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-panel)]">
+            <span className="pointer-events-none absolute top-0 left-0 w-3 h-3 border-t border-l border-[var(--border-strong)] rounded-tl-2xl" />
+            <span className="pointer-events-none absolute top-0 right-0 w-3 h-3 border-t border-r border-[var(--border-strong)] rounded-tr-2xl" />
+            <span className="pointer-events-none absolute bottom-0 left-0 w-3 h-3 border-b border-l border-[var(--border-strong)] rounded-bl-2xl" />
+            <span className="pointer-events-none absolute bottom-0 right-0 w-3 h-3 border-b border-r border-[var(--border-strong)] rounded-br-2xl" />
 
-            {/* Table header (hidden on narrow mobile) */}
             <div className="hidden sm:grid grid-cols-[44px_minmax(130px,180px)_minmax(0,1fr)_88px] gap-3 pb-2.5 border-b border-[var(--border-hairline)] font-mono text-[10px] uppercase tracking-widest text-[var(--ink-muted)]">
               <span>NO.</span>
               <span>TOOL</span>
@@ -339,7 +355,7 @@ export function IndexView({ onOpenTool }: IndexViewProps) {
                     setQuery('');
                     setKindFilter('all');
                   }}
-                  className="min-h-[44px] px-4 rounded-full border border-[var(--border-strong)] font-mono text-[11px] uppercase tracking-wider hover:bg-[var(--bg-surface)]"
+                  className="min-h-[44px] px-4 rounded-md border border-[var(--border-strong)] font-mono text-[11px] uppercase tracking-wider hover:bg-[var(--bg-surface)]"
                 >
                   Reset Filter
                 </button>
@@ -368,7 +384,7 @@ export function IndexView({ onOpenTool }: IndexViewProps) {
                         onPointerMove={(e) => handleRowPointerMove(e, item)}
                         onFocus={() => setHoveredItem(item)}
                         onBlur={() => setHoveredItem(null)}
-                        className={`w-full min-h-[48px] py-3 px-1 sm:px-2 grid grid-cols-[36px_minmax(0,1fr)_auto] sm:grid-cols-[44px_minmax(130px,180px)_minmax(0,1fr)_88px] items-center gap-3 text-left transition-colors hover:bg-[var(--bg-surface)]/70 focus-visible:outline-2 focus-visible:outline-[var(--accent)] ${
+                        className={`w-full min-h-[48px] py-3 px-1 sm:px-2 grid grid-cols-[36px_minmax(0,1fr)_auto] sm:grid-cols-[44px_minmax(130px,180px)_minmax(0,1fr)_88px] items-center gap-3 text-left rounded-md transition-colors hover:bg-[var(--bg-surface)]/70 ${
                           isLive ? 'cursor-pointer' : 'opacity-70 hover:opacity-100'
                         }`}
                       >
@@ -376,7 +392,7 @@ export function IndexView({ onOpenTool }: IndexViewProps) {
                           {item.indexNumber}
                         </span>
 
-                        <span className="font-mono text-xs sm:text-[13px] font-semibold tracking-wide text-[var(--ink-primary)] truncate">
+                        <span className="font-display text-xs sm:text-[13px] font-semibold tracking-wide text-[var(--ink-primary)] truncate">
                           {item.name}
                         </span>
 
@@ -386,11 +402,12 @@ export function IndexView({ onOpenTool }: IndexViewProps) {
 
                         <span className="flex justify-end">
                           {isLive ? (
-                            <span className="px-2 py-0.5 rounded-full bg-[var(--ink-primary)] text-[var(--bg-page)] font-mono text-[10px] font-semibold uppercase tracking-wider">
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--ink-primary)] font-mono text-[10px] font-semibold uppercase tracking-wider">
+                              <span className="w-1.5 h-1.5 rounded-full bg-[var(--status-live)]" />
                               LIVE
                             </span>
                           ) : (
-                            <span className="px-2 py-0.5 rounded-full border border-[var(--border-hairline)] font-mono text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">
+                            <span className="px-2.5 py-0.5 rounded-full border border-[var(--border-hairline)] font-mono text-[10px] uppercase tracking-wider text-[var(--ink-muted)]">
                               SOON · P{item.phase}
                             </span>
                           )}
@@ -403,7 +420,7 @@ export function IndexView({ onOpenTool }: IndexViewProps) {
                           <img
                             src={thumbUrl}
                             alt={`${item.name} preview`}
-                            className="w-14 h-16 object-cover rounded border border-[var(--border-hairline)] shrink-0"
+                            className="w-14 h-16 object-cover rounded-md border border-[var(--border-hairline)] shrink-0"
                           />
                           <span className="text-xs text-[var(--ink-secondary)] leading-snug">
                             {item.makes}
@@ -413,7 +430,7 @@ export function IndexView({ onOpenTool }: IndexViewProps) {
 
                       {!isLive && isExpanded && (
                         <div className="pb-3 pl-10 sm:pl-14 pr-2 font-mono text-[11px] text-[var(--ink-muted)]">
-                          Scheduled for Phase {item.phase} ({item.kind}) — runs 100%
+                          Scheduled for Phase {item.phase} ({item.kind}), runs 100%
                           client-side when shipped.
                         </div>
                       )}
@@ -433,7 +450,6 @@ export function IndexView({ onOpenTool }: IndexViewProps) {
           </div>
         </main>
 
-        {/* RIGHT RAIL */}
         <aside className="flex flex-col justify-between gap-6 md:col-span-2 lg:col-span-1">
           <div className="space-y-6">
             <div className="hidden md:flex justify-end">
@@ -461,7 +477,7 @@ export function IndexView({ onOpenTool }: IndexViewProps) {
                 <dt className="text-[var(--ink-muted)]">ORDER</dt>
                 <dd className="text-right uppercase">{orderMode}</dd>
                 <dt className="text-[var(--ink-muted)]">MATCH</dt>
-                <dd className="text-right truncate">{query || '—'}</dd>
+                <dd className="text-right truncate">{query || 'ALL'}</dd>
               </dl>
             </div>
 
@@ -473,7 +489,7 @@ export function IndexView({ onOpenTool }: IndexViewProps) {
                 {(
                   [
                     { value: 'live', label: 'LIVE' },
-                    { value: 'az', label: 'A–Z' },
+                    { value: 'az', label: 'A-Z' },
                     { value: 'phase', label: 'PHASE' },
                   ] as const
                 ).map((opt) => {
@@ -483,7 +499,7 @@ export function IndexView({ onOpenTool }: IndexViewProps) {
                       key={opt.value}
                       type="button"
                       onClick={() => setOrderMode(opt.value)}
-                      className={`min-h-[44px] sm:min-h-[30px] px-3 rounded-full font-mono text-[10px] uppercase tracking-wider border transition ${
+                      className={`min-h-[44px] sm:min-h-[30px] px-3 rounded-md font-mono text-[10px] uppercase tracking-wider border transition ${
                         active
                           ? 'bg-[var(--ink-primary)] text-[var(--bg-page)] border-[var(--ink-primary)] font-semibold'
                           : 'border-[var(--border-strong)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
@@ -509,45 +525,54 @@ export function IndexView({ onOpenTool }: IndexViewProps) {
         </aside>
       </div>
 
-      {/* CURSOR-FOLLOWING HOVER PREVIEW CARD (DESKTOP POINTER) */}
       {hoveredItem && (
         <div
           ref={previewRef}
-          className="hidden md:block fixed top-0 left-0 z-40 w-56 rounded-md border border-[var(--border-strong)] bg-[var(--bg-elevated)] shadow-2xl pointer-events-none overflow-hidden"
+          className="hidden md:block fixed top-0 left-0 z-40 w-56 pointer-events-none"
           style={{ willChange: 'transform' }}
         >
-          {hoveredItem.status === 'live' &&
-          hoveredItem.effectId &&
-          previewUrls[hoveredItem.effectId] ? (
-            <div className="bg-[var(--stage-bg)]">
-              <img
-                src={previewUrls[hoveredItem.effectId]}
-                alt={`${hoveredItem.name} live preview`}
-                className="w-full aspect-[3/4] object-cover block"
-              />
-              <div className="px-2.5 py-2 border-t border-[var(--border-hairline)] flex items-center justify-between font-mono text-[10px]">
-                <span className="font-semibold text-[var(--ink-primary)]">
-                  {hoveredItem.indexNumber} · {hoveredItem.name}
-                </span>
-                <span className="text-[var(--accent)]">CLICK TO OPEN</span>
+          <GlareHover
+            width="100%"
+            background="var(--bg-elevated)"
+            borderRadius="16px"
+            borderColor="var(--border-strong)"
+            glareOpacity={0.22}
+            intro
+            className="w-full"
+          >
+            {hoveredItem.status === 'live' &&
+            hoveredItem.effectId &&
+            previewUrls[hoveredItem.effectId] ? (
+              <div className="w-full bg-[var(--stage-bg)]">
+                <img
+                  src={previewUrls[hoveredItem.effectId]}
+                  alt={`${hoveredItem.name} live preview`}
+                  className="w-full aspect-[3/4] object-cover block"
+                />
+                <div className="px-2.5 py-2 border-t border-[var(--border-hairline)] flex items-center justify-between font-mono text-[10px]">
+                  <span className="font-semibold text-[var(--ink-primary)] truncate">
+                    {hoveredItem.indexNumber} · {hoveredItem.name}
+                  </span>
+                  <span className="text-[var(--status-live)] shrink-0">OPEN</span>
+                </div>
               </div>
-            </div>
-          ) : (
-            <div className="p-3.5 space-y-2">
-              <div className="flex items-center justify-between font-mono text-[10px] text-[var(--ink-muted)]">
-                <span>
-                  {hoveredItem.indexNumber} · {hoveredItem.kind.toUpperCase()}
-                </span>
-                <span>PHASE {hoveredItem.phase}</span>
+            ) : (
+              <div className="w-full p-3.5 space-y-2">
+                <div className="flex items-center justify-between font-mono text-[10px] text-[var(--ink-muted)]">
+                  <span>
+                    {hoveredItem.indexNumber} · {hoveredItem.kind.toUpperCase()}
+                  </span>
+                  <span>PHASE {hoveredItem.phase}</span>
+                </div>
+                <div className="font-display text-xs font-semibold text-[var(--ink-primary)]">
+                  {hoveredItem.name}
+                </div>
+                <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
+                  {hoveredItem.makes}
+                </p>
               </div>
-              <div className="font-mono text-xs font-semibold text-[var(--ink-primary)]">
-                {hoveredItem.name}
-              </div>
-              <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
-                {hoveredItem.makes}
-              </p>
-            </div>
-          )}
+            )}
+          </GlareHover>
         </div>
       )}
     </div>

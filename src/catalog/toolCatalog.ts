@@ -2,6 +2,7 @@ import type { EffectCategory } from '../core/types';
 
 export interface ToolCatalogItem {
   id: string;
+  slug: string;
   indexNumber: string;
   name: string;
   makes: string;
@@ -15,6 +16,7 @@ export interface ToolCatalogItem {
 export const TOOL_CATALOG: ReadonlyArray<ToolCatalogItem> = [
   {
     id: 'fragmentSlit',
+    slug: 'fragment-slit',
     indexNumber: '01',
     name: 'FRAGMENT SLIT',
     makes: 'saliency quadtree slit-scan + Swiss index type',
@@ -26,6 +28,7 @@ export const TOOL_CATALOG: ReadonlyArray<ToolCatalogItem> = [
   },
   {
     id: 'inlineCutout',
+    slug: 'inline-cutout',
     indexNumber: '02',
     name: 'INLINE CUTOUT',
     makes: 'saliency cutouts embedded inline in [] typography',
@@ -37,6 +40,7 @@ export const TOOL_CATALOG: ReadonlyArray<ToolCatalogItem> = [
   },
   {
     id: 'halftone',
+    slug: 'halftone',
     indexNumber: '03',
     name: 'HALFTONE',
     makes: '13-screen printmaking: CMYK, duotone, tritone, wave, radial & misregistration',
@@ -48,6 +52,7 @@ export const TOOL_CATALOG: ReadonlyArray<ToolCatalogItem> = [
   },
   {
     id: 'dither',
+    slug: 'dither',
     indexNumber: '04',
     name: 'DITHER',
     makes: 'Floyd-Steinberg, Atkinson, Bayer, 1-bit Mac bitmaps',
@@ -59,6 +64,7 @@ export const TOOL_CATALOG: ReadonlyArray<ToolCatalogItem> = [
   },
   {
     id: 'pixelSort',
+    slug: 'pixel-sort',
     indexNumber: '05',
     name: 'PIXEL SORT',
     makes: 'luminance and hue-thresholded streak sorting',
@@ -70,6 +76,7 @@ export const TOOL_CATALOG: ReadonlyArray<ToolCatalogItem> = [
   },
   {
     id: 'rgbSplit',
+    slug: 'rgb-split',
     indexNumber: '06',
     name: 'RGB SPLIT',
     makes: 'chromatic channel aberration and radial fringe',
@@ -81,6 +88,7 @@ export const TOOL_CATALOG: ReadonlyArray<ToolCatalogItem> = [
   },
   {
     id: 'duotone',
+    slug: 'duotone',
     indexNumber: '07',
     name: 'DUOTONE',
     makes: 'two-ink gradient maps and tonal posterization',
@@ -92,6 +100,7 @@ export const TOOL_CATALOG: ReadonlyArray<ToolCatalogItem> = [
   },
   {
     id: 'risograph',
+    slug: 'risograph',
     indexNumber: '08',
     name: 'RISOGRAPH',
     makes: 'spot-ink overprint multiply, misregistration, grain',
@@ -103,6 +112,7 @@ export const TOOL_CATALOG: ReadonlyArray<ToolCatalogItem> = [
   },
   {
     id: 'grain',
+    slug: 'grain-paper',
     indexNumber: '08B',
     name: 'GRAIN & PAPER',
     makes: '35mm silver halide noise, paper fibers, vignette',
@@ -114,6 +124,7 @@ export const TOOL_CATALOG: ReadonlyArray<ToolCatalogItem> = [
   },
   {
     id: 'ascii',
+    slug: 'ascii-mode',
     indexNumber: '09',
     name: 'ASCII MODE',
     makes: 'ASCII, blocks, 2×4 Braille, C64/PICO-8 dither, blueprint & CRT scanlines',
@@ -125,6 +136,7 @@ export const TOOL_CATALOG: ReadonlyArray<ToolCatalogItem> = [
   },
   {
     id: 'displacement',
+    slug: 'liquid-warp',
     indexNumber: '10',
     name: 'LIQUID WARP',
     makes: 'wave, ripple, and glass refraction displacement',
@@ -136,6 +148,7 @@ export const TOOL_CATALOG: ReadonlyArray<ToolCatalogItem> = [
   },
   {
     id: 'vhsXerox',
+    slug: 'vhs-xerox',
     indexNumber: '10B',
     name: 'VHS & XEROX',
     makes: 'tape tracking, CRT phosphor, toner photocopy, datamosh',
@@ -147,6 +160,7 @@ export const TOOL_CATALOG: ReadonlyArray<ToolCatalogItem> = [
   },
   {
     id: 'contour',
+    slug: 'contour',
     indexNumber: '11',
     name: 'CONTOUR',
     makes: 'topographic elevation lines from luminance',
@@ -158,6 +172,7 @@ export const TOOL_CATALOG: ReadonlyArray<ToolCatalogItem> = [
   },
   {
     id: 'lineScan',
+    slug: 'line-scan',
     indexNumber: '12',
     name: 'LINE SCAN',
     makes: 'stacked oscilloscope ridges and hatching',
@@ -169,6 +184,7 @@ export const TOOL_CATALOG: ReadonlyArray<ToolCatalogItem> = [
   },
   {
     id: 'voronoi',
+    slug: 'voronoi',
     indexNumber: '13',
     name: 'VORONOI',
     makes: 'faceted cellular mosaic and Delaunay low-poly',
@@ -180,6 +196,7 @@ export const TOOL_CATALOG: ReadonlyArray<ToolCatalogItem> = [
   },
   {
     id: 'kaleidoscope',
+    slug: 'kaleidoscope',
     indexNumber: '13B',
     name: 'KALEIDOSCOPE',
     makes: 'polar prism symmetry, mirror tile, radial zoom, echo',
@@ -191,6 +208,7 @@ export const TOOL_CATALOG: ReadonlyArray<ToolCatalogItem> = [
   },
   {
     id: 'edgeThermal',
+    slug: 'edge-thermal',
     indexNumber: '13C',
     name: 'EDGE & THERMAL',
     makes: 'Sobel edge trace, FLIR thermal heat, cyanotype sun-print',
@@ -202,6 +220,7 @@ export const TOOL_CATALOG: ReadonlyArray<ToolCatalogItem> = [
   },
   {
     id: 'dieCut',
+    slug: 'die-cut',
     indexNumber: '14',
     name: 'DIE-CUT',
     makes: 'sticker contour border and shadow around subject',
@@ -213,6 +232,7 @@ export const TOOL_CATALOG: ReadonlyArray<ToolCatalogItem> = [
   },
   {
     id: 'imageInText',
+    slug: 'type-mask',
     indexNumber: '15',
     name: 'TYPE MASK',
     makes: 'poster headline clipping and image-in-text fill',
@@ -224,6 +244,7 @@ export const TOOL_CATALOG: ReadonlyArray<ToolCatalogItem> = [
   },
   {
     id: 'radialType',
+    slug: 'radial-type',
     indexNumber: '15B',
     name: 'RADIAL TYPE',
     makes: 'concentric orbital text rings and Swiss seals',
@@ -235,6 +256,7 @@ export const TOOL_CATALOG: ReadonlyArray<ToolCatalogItem> = [
   },
   {
     id: 'echoTunnel',
+    slug: 'echo-tunnel',
     indexNumber: '16',
     name: 'ECHO TUNNEL',
     makes: 'repeat-step typographic depth and perspective trails',
@@ -246,6 +268,7 @@ export const TOOL_CATALOG: ReadonlyArray<ToolCatalogItem> = [
   },
   {
     id: 'strokeRepeat',
+    slug: 'stroke-repeat',
     indexNumber: '16B',
     name: 'STROKE REPEAT',
     makes: 'stacked outline headline ribs over poster photography',
@@ -257,6 +280,7 @@ export const TOOL_CATALOG: ReadonlyArray<ToolCatalogItem> = [
   },
   {
     id: 'typeWarp',
+    slug: 'type-warp',
     indexNumber: '16C',
     name: 'TYPE WARP',
     makes: 'WebGL2 bulge, pinch, wave, and variable type stretch',
@@ -268,6 +292,7 @@ export const TOOL_CATALOG: ReadonlyArray<ToolCatalogItem> = [
   },
   {
     id: 'chromeType',
+    slug: 'y2k-chrome',
     indexNumber: '16D',
     name: 'Y2K CHROME',
     makes: 'liquid metal beveled type with horizon reflections',
@@ -279,6 +304,7 @@ export const TOOL_CATALOG: ReadonlyArray<ToolCatalogItem> = [
   },
   {
     id: 'extrudeType',
+    slug: '3d-extrude',
     indexNumber: '16E',
     name: '3D EXTRUDE',
     makes: 'shaded directional isometric block typography',
@@ -290,6 +316,7 @@ export const TOOL_CATALOG: ReadonlyArray<ToolCatalogItem> = [
   },
   {
     id: 'depthHeadline',
+    slug: 'depth-headline',
     indexNumber: '16F',
     name: 'DEPTH HEADLINE',
     makes: 'subject-over-headline magazine cover composite',
@@ -301,6 +328,7 @@ export const TOOL_CATALOG: ReadonlyArray<ToolCatalogItem> = [
   },
   {
     id: 'auraGradient',
+    slug: 'aura-gradient',
     indexNumber: '17A',
     name: 'AURA GRADIENT',
     makes: 'grainy multi-orb mesh and aura gradient fields',
@@ -312,6 +340,7 @@ export const TOOL_CATALOG: ReadonlyArray<ToolCatalogItem> = [
   },
   {
     id: 'frostedGlass',
+    slug: 'frosted-glass',
     indexNumber: '17B',
     name: 'FROSTED GLASS',
     makes: 'refractive fluted and frosted glass overlay panes',
@@ -323,6 +352,7 @@ export const TOOL_CATALOG: ReadonlyArray<ToolCatalogItem> = [
   },
   {
     id: 'slitScanVariants',
+    slug: 'slit-scan-variants',
     indexNumber: '17C',
     name: 'SLIT-SCAN VARIANTS',
     makes: 'radial, diagonal, and time-offset slit smears',
@@ -334,6 +364,7 @@ export const TOOL_CATALOG: ReadonlyArray<ToolCatalogItem> = [
   },
   {
     id: 'cvTelemetry',
+    slug: 'cv-hud',
     indexNumber: '17',
     name: 'CV HUD',
     makes: 'tracking crosshairs, bounding boxes, and data tags',
@@ -345,6 +376,7 @@ export const TOOL_CATALOG: ReadonlyArray<ToolCatalogItem> = [
   },
   {
     id: 'swissGrid',
+    slug: 'swiss-grid',
     indexNumber: '18',
     name: 'SWISS GRID',
     makes: 'modular Bauhaus layout guides and aura gradients',
@@ -356,6 +388,7 @@ export const TOOL_CATALOG: ReadonlyArray<ToolCatalogItem> = [
   },
   {
     id: 'fractalGlass',
+    slug: 'fractal-glass',
     indexNumber: '18A',
     name: 'FRACTAL GLASS',
     makes: 'refractive crystal tiles, dispersion, and bevel seams',
@@ -367,6 +400,7 @@ export const TOOL_CATALOG: ReadonlyArray<ToolCatalogItem> = [
   },
   {
     id: 'rebus',
+    slug: 'rebus',
     indexNumber: '18B',
     name: 'REBUS',
     makes: 'editorial typography with inline geometric SVG icon tokens',
@@ -378,6 +412,7 @@ export const TOOL_CATALOG: ReadonlyArray<ToolCatalogItem> = [
   },
   {
     id: 'modularType',
+    slug: 'modular-type',
     indexNumber: '18C',
     name: 'MODULAR TYPE',
     makes: 'metaball 5x5 and pixel-serif grid typography',
@@ -388,3 +423,11 @@ export const TOOL_CATALOG: ReadonlyArray<ToolCatalogItem> = [
     defaultDemo: 'botanical',
   },
 ];
+
+export function getToolBySlug(slug: string): ToolCatalogItem | undefined {
+  return TOOL_CATALOG.find((item) => item.slug === slug);
+}
+
+export function getToolByEffectId(effectId: string): ToolCatalogItem | undefined {
+  return TOOL_CATALOG.find((item) => item.effectId === effectId);
+}

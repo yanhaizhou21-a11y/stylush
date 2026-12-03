@@ -88,7 +88,7 @@ let toastSeq = 1;
 
 export const useStudioStore = create<StudioState>((set, get) => ({
   view: 'index',
-  theme: 'paper',
+  theme: 'darkroom',
 
   masterSource: null,
   workingSource: null,
