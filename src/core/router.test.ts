@@ -3,9 +3,9 @@ import { TOOL_CATALOG } from '../catalog/toolCatalog';
 import { buildToolPath, getDocumentTitle, parseRoute } from './router';
 
 describe('toolCatalog slugs & router', () => {
-  it('assigns unique kebab-case slugs to all 34 catalog tools', () => {
+  it('assigns unique kebab-case slugs to all 39 catalog tools', () => {
     const slugs = TOOL_CATALOG.map((item) => item.slug);
-    expect(slugs.length).toBe(34);
+    expect(slugs.length).toBe(39);
     expect(new Set(slugs).size).toBe(TOOL_CATALOG.length);
     for (const slug of slugs) {
       expect(slug).toMatch(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);

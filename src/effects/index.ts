@@ -1,7 +1,11 @@
 import type { Effect } from '../core/types';
+import { acidGraphicsEffect } from './acidGraphics';
+import { anthropomorphicPosterEffect } from './anthropomorphicPoster';
 import { asciiEffect } from './ascii';
 import { auraGradientEffect } from './auraGradient';
+import { brutalistPosterEffect } from './brutalistPoster';
 import { chromeTypeEffect } from './chromeType';
+import { constructivistEffect } from './constructivist';
 import { contourEffect } from './contour';
 import { cvTelemetryEffect } from './cvTelemetry';
 import { depthHeadlineEffect } from './depthHeadline';
@@ -21,6 +25,7 @@ import { kaleidoscopeEffect } from './kaleidoscope';
 import { lineScanEffect } from './lineScan';
 import { liquidWarpEffect } from './liquidWarp';
 import { modularTypeEffect } from './modularType';
+import { opArtEffect } from './opArt';
 import { pixelSortEffect } from './pixelSort';
 import { radialTypeEffect } from './radialType';
 import { rebusEffect } from './rebus';
@@ -71,6 +76,11 @@ export const EFFECTS: Readonly<Record<string, RegisteredEffect>> = {
   [fractalGlassEffect.id]: fractalGlassEffect as unknown as RegisteredEffect,
   [rebusEffect.id]: rebusEffect as unknown as RegisteredEffect,
   [modularTypeEffect.id]: modularTypeEffect as unknown as RegisteredEffect,
+  [brutalistPosterEffect.id]: brutalistPosterEffect as unknown as RegisteredEffect,
+  [anthropomorphicPosterEffect.id]: anthropomorphicPosterEffect as unknown as RegisteredEffect,
+  [opArtEffect.id]: opArtEffect as unknown as RegisteredEffect,
+  [acidGraphicsEffect.id]: acidGraphicsEffect as unknown as RegisteredEffect,
+  [constructivistEffect.id]: constructivistEffect as unknown as RegisteredEffect,
 };
 
 export function getEffectById(id: string): RegisteredEffect | undefined {
