@@ -80,18 +80,54 @@ export function ParamControls() {
 
                   if (def.type === 'slider') {
                     const numVal = typeof value === 'number' ? value : def.min;
+                    const rawDefault = effect.defaults[key];
+                    const defaultVal =
+                      typeof rawDefault === 'number' ? rawDefault : undefined;
+                    const isModified =
+                      defaultVal !== undefined && numVal !== defaultVal;
+                    const resetToDefault = () => {
+                      if (defaultVal === undefined || !isModified) return;
+                      updateLayerParams(layer.id, { [key]: defaultVal }, true);
+                    };
                     const displayVal = def.format
                       ? def.format(numVal)
                       : `${numVal}${def.unit ?? ''}`;
                     return (
-                      <div key={key} className="space-y-1.5">
+                      <div
+                        key={key}
+                        className="space-y-1.5"
+                        onDoubleClick={resetToDefault}
+                      >
                         <div className="flex justify-between items-baseline text-[11px]">
-                          <span className="font-mono uppercase tracking-wider text-[var(--ink-secondary)]">
+                          <span
+                            className="font-mono uppercase tracking-wider text-[var(--ink-secondary)] select-none"
+                            title={
+                              isModified
+                                ? 'Double-click to reset to default'
+                                : undefined
+                            }
+                          >
                             {def.label}
                           </span>
-                          <span className="font-mono text-[var(--ink-primary)]">
-                            {displayVal}
-                          </span>
+                          {isModified ? (
+                            <button
+                              type="button"
+                              onClick={resetToDefault}
+                              title="Click or double-click to reset to default"
+                              aria-label={`Reset ${def.label} to default`}
+                              className="inline-flex items-center gap-1.5 px-1.5 py-0.5 -mr-1.5 rounded font-mono text-[var(--accent)] bg-[color-mix(in_srgb,var(--accent)_12%,transparent)] hover:bg-[color-mix(in_srgb,var(--accent)_20%,transparent)] transition cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--accent)]"
+                            >
+                              <span
+                                className="w-1.5 h-1.5 rounded-full bg-[var(--accent)] shrink-0"
+                                aria-hidden="true"
+                              />
+                              <span>{displayVal}</span>
+                            </button>
+                          ) : (
+                            <span className="font-mono text-[var(--ink-primary)]">
+                              {displayVal}
+                            </span>
+                          )}
                         </div>
                         <Slider.Root
                           min={def.min}
