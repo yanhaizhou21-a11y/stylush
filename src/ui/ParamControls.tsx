@@ -3,6 +3,7 @@ import * as Select from '@radix-ui/react-select';
 import * as Slider from '@radix-ui/react-slider';
 import * as Switch from '@radix-ui/react-switch';
 import { useMemo, useState } from 'react';
+import { ExplodingInput, EFFECT_TEXT_EXPLODING_PROPS } from '../components/exploding-input';
 import { REBUS_ICONS } from '../assets/rebusIcons';
 import type { ParamDef } from '../core/types';
 import { getEffectById } from '../effects';
@@ -298,16 +299,23 @@ export function ParamControls() {
                             </span>
                           )}
                         </div>
-                        <textarea
-                          rows={def.rows ?? 4}
-                          value={textVal}
-                          placeholder={def.placeholder}
-                          onFocus={() => commitHistorySnapshot()}
-                          onChange={(e) =>
-                            updateLayerParams(layer.id, { [key]: e.target.value }, false)
-                          }
-                          className="w-full rounded-md bg-[var(--bg-elevated)] border border-[var(--border-strong)] p-2.5 text-xs font-mono text-[var(--ink-primary)] outline-none focus:border-[var(--accent)] resize-y leading-relaxed"
-                        />
+                        <label className="block">
+                          <textarea
+                            rows={def.rows ?? 4}
+                            value={textVal}
+                            placeholder={def.placeholder}
+                            onFocus={() => commitHistorySnapshot()}
+                            onChange={(e) =>
+                              updateLayerParams(layer.id, { [key]: e.target.value }, false)
+                            }
+                            className="w-full rounded-md bg-[var(--bg-elevated)] border border-[var(--border-strong)] p-2.5 text-xs font-mono text-[var(--ink-primary)] outline-none focus:border-[var(--accent)] resize-y leading-relaxed"
+                          />
+                          <ExplodingInput
+                            key={`${layer.id}-${key}`}
+                            className="z-50"
+                            {...EFFECT_TEXT_EXPLODING_PROPS}
+                          />
+                        </label>
                         {isInlineText && (
                           <div className="grid grid-cols-2 gap-2 pt-1">
                             <button
