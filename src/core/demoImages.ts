@@ -1,9 +1,10 @@
 import coastalNightUrl from '../assets/demos/coastal-night.jpg';
 import poppyFieldUrl from '../assets/demos/poppy-field.jpg';
+import { getGenreDemoById, type GenreDemoId } from './demoCatalog';
 
 const blobCache = new Map<string, Blob>();
 
-async function loadBitmapFromUrl(url: string): Promise<ImageBitmap> {
+export async function loadBitmapFromUrl(url: string): Promise<ImageBitmap> {
   let blob = blobCache.get(url);
   if (!blob) {
     const res = await fetch(url);
@@ -14,6 +15,14 @@ async function loadBitmapFromUrl(url: string): Promise<ImageBitmap> {
     blobCache.set(url, blob);
   }
   return createImageBitmap(blob);
+}
+
+/**
+ * Loads one of the curated offline Unsplash genre demo photographs.
+ */
+export async function loadGenreDemo(genre: GenreDemoId): Promise<ImageBitmap> {
+  const item = getGenreDemoById(genre);
+  return loadBitmapFromUrl(item.imageUrl);
 }
 
 /**
