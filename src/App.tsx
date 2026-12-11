@@ -1,6 +1,16 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef } from 'react';
 import { getToolByEffectId, type ToolCatalogItem } from './catalog/toolCatalog';
-import { generateBotanicalDemo, generateCrosswalkDemo } from './core/demoImages';
+import { getEffectById } from './effects';
+import {
+  renderBlankCanvasBitmap,
+  type CanvasBackgroundConfig,
+} from './core/blankCanvas';
+import { getGenreDemoById, type GenreDemoId, type GenreDemoItem } from './core/demoCatalog';
+import {
+  generateBotanicalDemo,
+  generateCrosswalkDemo,
+  loadGenreDemo,
+} from './core/demoImages';
 import { normalizeWorkingBitmap, resolveCanvasSize } from './core/layerStack';
 import { MaskProvider } from './core/maskProvider';
 import { buildToolPath, getDocumentTitle, parseRoute } from './core/router';
@@ -10,15 +20,16 @@ import {
   parseTextTokens,
   type InlineCutoutParams,
 } from './effects/inlineCutout';
-import { runBatchPresetExport } from './export/batch';
-import { exportCanvasPng } from './export/png';
-import { downloadLayeredPsd } from './export/psd';
-import { exportAnimatedWebm } from './export/video';
+import type { RasterExportFormat } from './export/raster';
 import { decodeLayersFromHash, encodeLayersToHash } from './presets/urlHash';
 import { useStudioStore } from './state/studioStore';
 import { IndexView } from './ui/IndexView';
-import { StudioView, type ExportScale } from './ui/StudioView';
+import type { ExportScale } from './ui/StudioView';
 import { Toast } from './ui/Toast';
+
+const StudioView = lazy(() =>
+  import('./ui/StudioView').then((m) => ({ default: m.StudioView })),
+);
 
 export function App() {
   const maskProviderRef = useRef<MaskProvider | null>(null);
@@ -26,15 +37,21 @@ export function App() {
   const view = useStudioStore((s) => s.view);
   const theme = useStudioStore((s) => s.theme);
   const activeDemo = useStudioStore((s) => s.activeDemo);
+  const canvasBackground = useStudioStore((s) => s.canvasBackground);
   const workingSource = useStudioStore((s) => s.workingSource);
   const masterSource = useStudioStore((s) => s.masterSource);
   const sourceId = useStudioStore((s) => s.sourceId);
   const layers = useStudioStore((s) => s.layers);
   const selectedLayerId = useStudioStore((s) => s.selectedLayerId);
   const masksByLayerId = useStudioStore((s) => s.masksByLayerId);
+  const activeOverlayId = useStudioStore((s) => s.activeOverlayId);
+  const overlayVisible = useStudioStore((s) => s.overlayVisible);
+  const overlayCopy = useStudioStore((s) => s.overlayCopy);
+  const brandKit = useStudioStore((s) => s.brandKit);
 
   const setView = useStudioStore((s) => s.setView);
   const openToolInStudio = useStudioStore((s) => s.openToolInStudio);
+  const openBlankStudio = useStudioStore((s) => s.openBlankStudio);
   const setSources = useStudioStore((s) => s.setSources);
   const setLayerMask = useStudioStore((s) => s.setLayerMask);
   const setLayerSeed = useStudioStore((s) => s.setLayerSeed);
@@ -48,6 +65,26 @@ export function App() {
   useEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'darkroom');
   }, [theme]);
+
+  const loadBlankCanvas = useCallback(
+    async (config: CanvasBackgroundConfig, silent = false) => {
+      const { master, working } = await renderBlankCanvasBitmap(config);
+      setSources({
+        master,
+        working,
+        name: config.mode === 'solid' ? 'Blank Canvas' : 'Gradient Canvas',
+        activeDemo: 'blank',
+      });
+      if (!silent) {
+        showToast(
+          config.mode === 'solid'
+            ? `Loaded Blank Canvas (${config.solidColor.toUpperCase()})`
+            : 'Loaded Gradient Canvas',
+        );
+      }
+    },
+    [setSources, showToast],
+  );
 
   const loadDemo = useCallback(
     async (demo: 'botanical' | 'crosswalk', silent = false) => {
@@ -119,7 +156,7 @@ export function App() {
           window.history.replaceState(null, '', '/');
           showToast('Tool not found. Showing all tools.');
         }
-        void loadDemo('botanical', true);
+        void loadBlankCanvas(useStudioStore.getState().canvasBackground, true);
       }
     }
 
@@ -127,7 +164,32 @@ export function App() {
       provider.dispose();
       maskProviderRef.current = null;
     };
-  }, [loadDemo, openToolInStudio, replaceLayers, setView, showToast]);
+  }, [loadBlankCanvas, loadDemo, openToolInStudio, replaceLayers, setView, showToast]);
+
+  // Keep Blank Canvas bitmap synced whenever solid/gradient/aspect configuration changes.
+  useEffect(() => {
+    if (activeDemo !== 'blank') return;
+    let cancelled = false;
+    const rafId = requestAnimationFrame(() => {
+      void renderBlankCanvasBitmap(canvasBackground).then(({ master, working }) => {
+        if (cancelled) {
+          master.close();
+          working.close();
+          return;
+        }
+        setSources({
+          master,
+          working,
+          name: canvasBackground.mode === 'solid' ? 'Blank Canvas' : 'Gradient Canvas',
+          activeDemo: 'blank',
+        });
+      });
+    });
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(rafId);
+    };
+  }, [activeDemo, canvasBackground, setSources]);
 
   // Keep browser Back/Forward navigation synced with view and active tool.
   useEffect(() => {
@@ -220,6 +282,18 @@ export function App() {
           minPadding: p.minPadding,
         };
       }
+      const effect = getEffectById(l.effectId);
+      if (effect?.scanAlgorithm === 'structure') {
+        return {
+          id: l.id,
+          effectId: l.effectId,
+          visible: l.visible,
+          scope: l.scope,
+          seed: l.seed,
+          sigma: typeof l.params.fieldSmooth === 'number' ? l.params.fieldSmooth : 3,
+          lobeCount: typeof l.params.colonyCount === 'number' ? l.params.colonyCount : 20,
+        };
+      }
       return {
         id: l.id,
         effectId: l.effectId,
@@ -279,6 +353,20 @@ export function App() {
               if (!cancelled && mask) {
                 setLayerMask(layer.id, mask);
               }
+            } else if (getEffectById(layer.effectId)?.scanAlgorithm === 'structure') {
+              const sigma =
+                typeof layer.params.fieldSmooth === 'number' ? layer.params.fieldSmooth : 3;
+              const lobeCount =
+                typeof layer.params.colonyCount === 'number' ? layer.params.colonyCount : 20;
+              const mask = await provider.scanStructure(layer.id, {
+                sourceId,
+                seed: layer.seed,
+                sigma,
+                lobeCount,
+              });
+              if (!cancelled && mask) {
+                setLayerMask(layer.id, mask);
+              }
             } else if (layer.scope !== 'whole') {
               const mask = await provider.scanSubdivision(layer.id, {
                 sourceId,
@@ -318,6 +406,7 @@ export function App() {
       }
       if (
         activeDemo !== 'upload' &&
+        activeDemo !== 'blank' &&
         item.defaultDemo &&
         item.defaultDemo !== activeDemo
       ) {
@@ -344,6 +433,11 @@ export function App() {
           layers,
         );
         const activeLayer = layers.find((l) => l.id === selectedLayerId) ?? layers[0];
+        const overlay =
+          overlayVisible && activeOverlayId !== 'off'
+            ? { templateId: activeOverlayId, copy: overlayCopy, brandKit }
+            : null;
+        const { exportCanvasPng } = await import('./export/png');
         await exportCanvasPng({
           masterSource,
           layers,
@@ -352,6 +446,7 @@ export function App() {
           baseHeight: baseSize.height,
           scale,
           filename: `STYLUSH-${activeLayer?.seed ?? 4091}-${scale}x.png`,
+          overlay,
         });
         showToast(`Exported ${scale}× PNG`);
       } catch (err) {
@@ -359,7 +454,18 @@ export function App() {
         showToast(`Export failed: ${msg}`);
       }
     },
-    [masterSource, workingSource, layers, masksByLayerId, selectedLayerId, showToast],
+    [
+      masterSource,
+      workingSource,
+      layers,
+      masksByLayerId,
+      selectedLayerId,
+      overlayVisible,
+      activeOverlayId,
+      overlayCopy,
+      brandKit,
+      showToast,
+    ],
   );
 
   const handleExportPsd = useCallback(async () => {
@@ -371,6 +477,7 @@ export function App() {
         layers,
       );
       const activeLayer = layers.find((l) => l.id === selectedLayerId) ?? layers[0];
+      const { downloadLayeredPsd } = await import('./export/psd');
       await downloadLayeredPsd({
         masterSource,
         layers,
@@ -386,6 +493,31 @@ export function App() {
     }
   }, [masterSource, workingSource, layers, masksByLayerId, selectedLayerId, showToast]);
 
+  const handleExportSvg = useCallback(async () => {
+    if (!masterSource || !workingSource) return;
+    try {
+      const baseSize = resolveCanvasSize(
+        workingSource.width,
+        workingSource.height,
+        layers,
+      );
+      const activeLayer = layers.find((l) => l.id === selectedLayerId) ?? layers[0];
+      const { downloadSvg } = await import('./export/svg');
+      await downloadSvg({
+        masterSource,
+        layers,
+        masksByLayerId,
+        width: baseSize.width,
+        height: baseSize.height,
+        filename: `STYLUSH-${activeLayer?.seed ?? 4091}.svg`,
+      });
+      showToast('Exported SVG');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'SVG export failed';
+      showToast(`SVG export failed: ${msg}`);
+    }
+  }, [masterSource, workingSource, layers, masksByLayerId, selectedLayerId, showToast]);
+
   const handleExportWebm = useCallback(async () => {
     if (!workingSource) return;
     try {
@@ -396,6 +528,7 @@ export function App() {
       );
       const activeLayer = layers.find((l) => l.id === selectedLayerId) ?? layers[0];
       showToast('Recording 24-frame WebM loop…');
+      const { exportAnimatedWebm } = await import('./export/video');
       await exportAnimatedWebm({
         masterSource: workingSource,
         layers,
@@ -417,6 +550,7 @@ export function App() {
     async (files: FileList) => {
       if (files.length === 0) return;
       showToast(`Batch applying preset to ${files.length} image(s)…`);
+      const { runBatchPresetExport } = await import('./export/batch');
       const res = await runBatchPresetExport({ files, layers, scale: 1 });
       if (res.failed > 0) {
         showToast(`Batch done: ${res.succeeded} exported, ${res.failed} failed`);
@@ -440,21 +574,136 @@ export function App() {
     }
   }, [layers, showToast]);
 
+  const handleOpenBlankStudio = useCallback(() => {
+    openBlankStudio();
+    if (window.location.pathname !== '/' || window.location.hash) {
+      window.history.pushState(null, '', '/');
+    }
+    void loadBlankCanvas(useStudioStore.getState().canvasBackground, true);
+  }, [openBlankStudio, loadBlankCanvas]);
+
+  const handleLoadGenreDemo = useCallback(
+    async (genreId: GenreDemoId, silent = false) => {
+      const info = getGenreDemoById(genreId);
+      const master = await loadGenreDemo(genreId);
+      const working = await normalizeWorkingBitmap(master, 1200);
+      setSources({
+        master,
+        working,
+        name: `${info.tag} Sample`,
+        activeDemo: genreId,
+      });
+      triggerScanAnimation();
+      if (!silent) {
+        showToast(`Loaded ${info.tag} sample`);
+      }
+    },
+    [setSources, triggerScanAnimation, showToast],
+  );
+
+  const handleOpenGenreDemo = useCallback(
+    async (genre: GenreDemoItem) => {
+      const tool = getToolByEffectId(genre.recommendedEffectId);
+      if (tool) {
+        openToolInStudio(tool.effectId ?? 'halftone');
+        const path = buildToolPath(tool.slug);
+        if (window.location.pathname !== path) {
+          window.history.pushState(null, '', path);
+        }
+        document.title = getDocumentTitle({ view: 'studio', tool });
+      }
+      await handleLoadGenreDemo(genre.id, true);
+      showToast(`Opened ${genre.tag} in Studio`);
+    },
+    [openToolInStudio, handleLoadGenreDemo, showToast],
+  );
+
+  const handleExportRaster = useCallback(
+    async (format: RasterExportFormat, scale: ExportScale, quality: number) => {
+      if (!masterSource || !workingSource) return;
+      try {
+        const baseSize = resolveCanvasSize(
+          workingSource.width,
+          workingSource.height,
+          layers,
+        );
+        const activeLayer = layers.find((l) => l.id === selectedLayerId) ?? layers[0];
+        const overlay =
+          overlayVisible && activeOverlayId !== 'off'
+            ? { templateId: activeOverlayId, copy: overlayCopy, brandKit }
+            : null;
+        const { downloadRasterImage } = await import('./export/raster');
+        const { actualFormat } = await downloadRasterImage({
+          source: masterSource,
+          layers,
+          masksByLayerId,
+          baseWidth: baseSize.width,
+          baseHeight: baseSize.height,
+          scale,
+          format,
+          quality,
+          filename: `STYLUSH-${activeLayer?.seed ?? 4091}-${scale}x.${
+            format === 'jpeg' ? 'jpg' : format
+          }`,
+          overlay,
+        });
+        showToast(
+          actualFormat !== format
+            ? `Browser fell back to ${actualFormat.toUpperCase()} (${scale}×)`
+            : `Exported ${actualFormat.toUpperCase()} (${scale}×)`,
+        );
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Export failed';
+        showToast(`Export failed: ${msg}`);
+      }
+    },
+    [
+      masterSource,
+      workingSource,
+      layers,
+      masksByLayerId,
+      selectedLayerId,
+      overlayVisible,
+      activeOverlayId,
+      overlayCopy,
+      brandKit,
+      showToast,
+    ],
+  );
+
   return (
     <>
       {view === 'index' ? (
-        <IndexView onOpenTool={handleOpenTool} />
-      ) : (
-        <StudioView
-          onGoToIndex={handleGoToIndex}
-          onUploadFile={(f) => void handleUploadFile(f)}
-          onLoadDemo={(d) => void loadDemo(d)}
-          onExportPng={handleExportPng}
-          onExportPsd={handleExportPsd}
-          onExportWebm={handleExportWebm}
-          onBatchFiles={(files) => void handleBatchFiles(files)}
-          onShareUrl={handleShareUrl}
+        <IndexView
+          onOpenTool={handleOpenTool}
+          onOpenBlankStudio={handleOpenBlankStudio}
+          onOpenGenreDemo={(g) => void handleOpenGenreDemo(g)}
         />
+      ) : (
+        <Suspense
+          fallback={
+            <div className="min-h-screen bg-[var(--bg-page)] flex items-center justify-center font-mono text-xs text-[var(--ink-muted)]">
+              Loading Studio...
+            </div>
+          }
+        >
+          <StudioView
+            onGoToIndex={handleGoToIndex}
+            onUploadFile={(f) => void handleUploadFile(f)}
+            onSelectBlankCanvas={() =>
+              void loadBlankCanvas(useStudioStore.getState().canvasBackground)
+            }
+            onLoadDemo={(d) => void loadDemo(d)}
+            onLoadGenreDemo={(g) => void handleLoadGenreDemo(g)}
+            onExportPng={handleExportPng}
+            onExportRaster={handleExportRaster}
+            onExportPsd={handleExportPsd}
+            onExportSvg={handleExportSvg}
+            onExportWebm={handleExportWebm}
+            onBatchFiles={(files) => void handleBatchFiles(files)}
+            onShareUrl={handleShareUrl}
+          />
+        </Suspense>
       )}
       <Toast />
     </>

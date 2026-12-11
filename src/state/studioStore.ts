@@ -1,24 +1,41 @@
 import { create } from 'zustand';
-import { createLayer, reorderLayers } from '../core/layerStack';
+import {
+  buildBrandKitGradientPatch,
+  buildBrandKitLayerPatch,
+  DEFAULT_BRAND_KIT,
+  type BrandKit,
+} from '../core/brandKit';
+import {
+  DEFAULT_OVERLAY_COPY,
+  type OverlayCopyState,
+  type OverlayTemplateId,
+} from '../core/overlayTemplates';
+import {
+  DEFAULT_CANVAS_BACKGROUND,
+  type CanvasBackgroundConfig,
+  type CanvasGradientConfig,
+} from '../core/blankCanvas';
+import { cloneLayers, createLayer, reorderLayers } from '../core/layerStack';
 import type { BlendMode, EffectScope, Layer, Mask } from '../core/types';
-import { getEffectById } from '../effects';
+import { clearEffectCaches, getEffectById } from '../effects';
 
 const MAX_HISTORY = 50;
 
-export type ActiveDemoKind = 'botanical' | 'crosswalk' | 'upload';
+export type ActiveDemoKind =
+  | 'blank'
+  | 'botanical'
+  | 'crosswalk'
+  | 'portrait'
+  | 'architecture'
+  | 'editorial'
+  | 'upload';
 export type AppView = 'index' | 'studio';
 export type StudioTheme = 'paper' | 'darkroom';
+export type LeftRailTab = 'looks' | 'templates' | 'colours' | 'brand' | 'layers';
 
 export interface ToastMessage {
   id: number;
   message: string;
-}
-
-function cloneLayers(layers: ReadonlyArray<Layer>): Layer[] {
-  return layers.map((l) => ({
-    ...l,
-    params: structuredClone(l.params),
-  }));
 }
 
 export interface StudioState {
@@ -30,6 +47,7 @@ export interface StudioState {
   sourceId: number;
   sourceName: string;
   activeDemo: ActiveDemoKind;
+  canvasBackground: CanvasBackgroundConfig;
 
   layers: Layer[];
   selectedLayerId: string | null;
@@ -44,9 +62,35 @@ export interface StudioState {
   past: Layer[][];
   future: Layer[][];
 
+  leftRailTab: LeftRailTab;
+  leftPanelOpen: boolean;
+  rightPanelOpen: boolean;
+  activeOverlayId: OverlayTemplateId;
+  overlayVisible: boolean;
+  allCardsOpen: boolean;
+  favoriteTemplates: OverlayTemplateId[];
+  overlayCopy: OverlayCopyState;
+  brandKit: BrandKit;
+  savedBrandKits: BrandKit[];
+
   setView: (view: AppView) => void;
   toggleTheme: () => void;
+  setLeftRailTab: (tab: LeftRailTab) => void;
+  toggleLeftPanel: () => void;
+  toggleRightPanel: () => void;
+  setActiveOverlayId: (id: OverlayTemplateId) => void;
+  setOverlayVisible: (visible: boolean) => void;
+  setAllCardsOpen: (open: boolean) => void;
+  toggleFavoriteTemplate: (id: OverlayTemplateId) => void;
+  updateOverlayCopy: (patch: Partial<OverlayCopyState>) => void;
+  updateBrandKit: (patch: Partial<BrandKit>) => void;
+  setSavedBrandKits: (kits: BrandKit[]) => void;
+  applyBrandKitToActive: () => void;
+  resetActiveLayerToDefaults: () => void;
   openToolInStudio: (effectId: string) => void;
+  openBlankStudio: () => void;
+  updateCanvasBackground: (patch: Partial<CanvasBackgroundConfig>) => void;
+  updateCanvasGradient: (patch: Partial<CanvasGradientConfig>) => void;
 
   setSources: (opts: {
     master: ImageBitmap;
@@ -82,22 +126,21 @@ export interface StudioState {
   redo: () => void;
 }
 
-const initialLayer = createLayer('fragmentSlit', 4091);
-
 let toastSeq = 1;
 
 export const useStudioStore = create<StudioState>((set, get) => ({
   view: 'index',
-  theme: 'darkroom',
+  theme: 'paper',
 
   masterSource: null,
   workingSource: null,
   sourceId: 0,
-  sourceName: 'Poppy Field',
-  activeDemo: 'botanical',
+  sourceName: 'Blank Canvas',
+  activeDemo: 'blank',
+  canvasBackground: structuredClone(DEFAULT_CANVAS_BACKGROUND),
 
-  layers: [initialLayer],
-  selectedLayerId: initialLayer.id,
+  layers: [],
+  selectedLayerId: null,
   masksByLayerId: {},
 
   showOriginal: false,
@@ -109,7 +152,19 @@ export const useStudioStore = create<StudioState>((set, get) => ({
   past: [],
   future: [],
 
+  leftRailTab: 'looks',
+  leftPanelOpen: true,
+  rightPanelOpen: true,
+  activeOverlayId: 'off',
+  overlayVisible: true,
+  allCardsOpen: false,
+  favoriteTemplates: ['brand-guidelines', 'poster-trio'],
+  overlayCopy: { ...DEFAULT_OVERLAY_COPY },
+  brandKit: structuredClone(DEFAULT_BRAND_KIT),
+  savedBrandKits: [],
+
   setView(view) {
+    if (view === 'index') clearEffectCaches();
     set({ view });
   },
 
@@ -117,6 +172,141 @@ export const useStudioStore = create<StudioState>((set, get) => ({
     set((state) => ({
       theme: state.theme === 'paper' ? 'darkroom' : 'paper',
     }));
+  },
+
+  setLeftRailTab(tab) {
+    set({ leftRailTab: tab, leftPanelOpen: true });
+  },
+
+  toggleLeftPanel() {
+    set((state) => ({ leftPanelOpen: !state.leftPanelOpen }));
+  },
+
+  toggleRightPanel() {
+    set((state) => ({ rightPanelOpen: !state.rightPanelOpen }));
+  },
+
+  setActiveOverlayId(id) {
+    set({
+      activeOverlayId: id,
+      overlayVisible: id !== 'off',
+      allCardsOpen: false,
+    });
+  },
+
+  setOverlayVisible(visible) {
+    set({ overlayVisible: visible });
+  },
+
+  setAllCardsOpen(open) {
+    set({ allCardsOpen: open });
+  },
+
+  toggleFavoriteTemplate(id) {
+    set((state) => {
+      const exists = state.favoriteTemplates.includes(id);
+      return {
+        favoriteTemplates: exists
+          ? state.favoriteTemplates.filter((t) => t !== id)
+          : [...state.favoriteTemplates, id],
+      };
+    });
+  },
+
+  updateOverlayCopy(patch) {
+    set((state) => ({
+      overlayCopy: { ...state.overlayCopy, ...patch },
+    }));
+  },
+
+  updateBrandKit(patch) {
+    set((state) => ({
+      brandKit: {
+        ...state.brandKit,
+        ...patch,
+        palette: patch.palette
+          ? { ...state.brandKit.palette, ...patch.palette }
+          : state.brandKit.palette,
+        typography: patch.typography
+          ? { ...state.brandKit.typography, ...patch.typography }
+          : state.brandKit.typography,
+      },
+    }));
+  },
+
+  setSavedBrandKits(kits) {
+    set({ savedBrandKits: kits });
+  },
+
+  applyBrandKitToActive() {
+    const state = get();
+    const kit = state.brandKit;
+    const gradPatch = buildBrandKitGradientPatch(kit);
+    const activeLayer =
+      state.layers.find((l) => l.id === state.selectedLayerId) ?? state.layers[0];
+
+    if (activeLayer) {
+      const past = [...state.past, cloneLayers(state.layers)].slice(-MAX_HISTORY);
+      const paramPatch = buildBrandKitLayerPatch(kit, activeLayer.params);
+      set({
+        canvasBackground: {
+          ...state.canvasBackground,
+          mode: state.activeDemo === 'blank' ? 'gradient' : state.canvasBackground.mode,
+          solidColor: kit.palette.ground,
+          gradient: {
+            ...state.canvasBackground.gradient,
+            ...gradPatch,
+          },
+        },
+        layers: state.layers.map((l) =>
+          l.id === activeLayer.id
+            ? { ...l, params: { ...l.params, ...paramPatch } }
+            : l,
+        ),
+        overlayCopy: {
+          ...state.overlayCopy,
+          footer: kit.name,
+        },
+        past,
+        future: [],
+      });
+    } else {
+      set({
+        activeDemo: 'blank',
+        canvasBackground: {
+          ...state.canvasBackground,
+          mode: 'gradient',
+          solidColor: kit.palette.ground,
+          gradient: {
+            ...state.canvasBackground.gradient,
+            ...gradPatch,
+          },
+        },
+        overlayCopy: {
+          ...state.overlayCopy,
+          footer: kit.name,
+        },
+      });
+    }
+  },
+
+  resetActiveLayerToDefaults() {
+    const state = get();
+    const activeLayer =
+      state.layers.find((l) => l.id === state.selectedLayerId) ?? state.layers[0];
+    if (!activeLayer) return;
+    const effect = getEffectById(activeLayer.effectId);
+    if (!effect) return;
+    const past = [...state.past, cloneLayers(state.layers)].slice(-MAX_HISTORY);
+    set({
+      layers: state.layers.map((l) =>
+        l.id === activeLayer.id
+          ? { ...l, params: structuredClone(effect.defaults) }
+          : l,
+      ),
+      past,
+      future: [],
+    });
   },
 
   openToolInStudio(effectId) {
@@ -141,11 +331,50 @@ export const useStudioStore = create<StudioState>((set, get) => ({
     });
   },
 
+  openBlankStudio() {
+    set({
+      view: 'studio',
+      activeDemo: 'blank',
+      sourceName:
+        get().canvasBackground.mode === 'solid'
+          ? 'Blank Canvas'
+          : 'Gradient Canvas',
+      layers: [],
+      selectedLayerId: null,
+      masksByLayerId: {},
+    });
+  },
+
+  updateCanvasBackground(patch) {
+    set((state) => ({
+      activeDemo: 'blank',
+      canvasBackground: {
+        ...state.canvasBackground,
+        ...patch,
+      },
+    }));
+  },
+
+  updateCanvasGradient(patch) {
+    set((state) => ({
+      activeDemo: 'blank',
+      canvasBackground: {
+        ...state.canvasBackground,
+        mode: 'gradient',
+        gradient: {
+          ...state.canvasBackground.gradient,
+          ...patch,
+        },
+      },
+    }));
+  },
+
   setSources({ master, working, name, activeDemo }) {
     const prevMaster = get().masterSource;
     const prevWorking = get().workingSource;
     if (prevMaster && prevMaster !== master) prevMaster.close();
     if (prevWorking && prevWorking !== working) prevWorking.close();
+    clearEffectCaches();
 
     set((state) => ({
       masterSource: master,

@@ -5,43 +5,43 @@
 
 ## Themes
 
-### Darkroom (Default)
-Pure Void Black canvas with Carbon Card recessed surfaces and inverted Ghost White primary actions.
+### Light Workbench (Default)
+Neutral `#f9f9f9` studio shell framing `#ffffff` floating `16px`-radius cards with `1px` hairlines and monochrome `#111321` ink primary CTAs so generative artwork stays the focal point.
 
 | Token | Value | Role |
 | :--- | :--- | :--- |
-| `--bg-page` | `#000000` | Void Black page canvas and hero stage |
-| `--bg-panel` | `#050607` | Carbon Card recessed inspector/rail wells |
-| `--bg-surface` | `#0c0d10` | Subtle interactive surface hover |
-| `--bg-elevated` | `#111216` | Elevated popover and preview surfaces |
-| `--stage-bg` | `#000000` | Canvas stage backdrop |
-| `--ink-primary` | `#ffffff` | Ghost White primary text and inverted primary CTA fill |
-| `--ink-secondary` | `#b3b3b3` | Ash Gray secondary body copy |
-| `--ink-muted` | `#94949c` | Muted metadata and captions (>= 4.5:1 AA on `#000000`, `#050607`, `#111216`) |
-| `--border-hairline` | `#222226` | Subtle structural dividers |
-| `--border-strong` | `#333333` | Graphite crisp frame and input borders |
-| `--accent` | `#9984d8` | Lavender Pulse focus rings and active borders (never primary CTA fill) |
-| `--accent-contrast` | `#000000` | Text on Lavender accent |
-| `--status-live` | `#3fcb7f` | Mint Signal live indicator dot and status accent |
-
-### Paper (Secondary)
-Warm archival studio stock for high-daylight review.
-
-| Token | Value | Role |
-| :--- | :--- | :--- |
-| `--bg-page` | `#f4f3ef` | Warm paper stock |
-| `--bg-panel` | `#f4f3ef` | Studio panel base |
-| `--bg-surface` | `#eceae4` | Interactive surface hover |
-| `--bg-elevated` | `#ffffff` | Elevated popovers and cards |
-| `--stage-bg` | `#ebe9e3` | Canvas stage backdrop |
-| `--ink-primary` | `#161618` | Primary ink |
-| `--ink-secondary` | `#4a4a52` | Secondary copy |
-| `--ink-muted` | `#575760` | Muted labels (>= 4.5:1 AA on `#f4f3ef` and `#eceae4`) |
-| `--border-hairline` | `rgba(22, 22, 24, 0.14)` | Subtle hairlines |
-| `--border-strong` | `rgba(22, 22, 24, 0.30)` | Strong frame borders |
-| `--accent` | `#6d52c7` | Focus rings and active borders |
+| `--bg-page` | `#f9f9f9` | Studio shell ground |
+| `--bg-panel` | `#ffffff` | Floating card, rail, and inspector surfaces |
+| `--bg-surface` | `#f4f4f6` | Recessed fields, subtle hover, pill wells |
+| `--bg-elevated` | `#ffffff` | Popover and floating dock surfaces |
+| `--stage-bg` | `#f1f1f4` | Center artwork stage well |
+| `--ink-primary` | `#111321` | Primary text and dark ink CTA fill |
+| `--ink-secondary` | `#3f4459` | Secondary copy and labels |
+| `--ink-muted` | `#5c6178` | Muted metadata and captions (>= 5.5:1 AA on `#ffffff` and `#f9f9f9`) |
+| `--border-hairline` | `#eeeef1` | Subtle 1px structural dividers |
+| `--border-strong` | `#dcdde4` | Crisp control borders and frames |
+| `--accent` | `#6d52c7` | Focus rings, active rail indicator, modified-slider reset badge |
 | `--accent-contrast` | `#ffffff` | Text on accent |
-| `--status-live` | `#15803d` | Live indicator accent |
+| `--status-live` | `#15803d` | Live UI overlay switch and status indicator |
+
+### Darkroom (Secondary Toggle)
+Void Black studio shell with `#0a0b0e` floating cards and inverted Ghost White primary actions.
+
+| Token | Value | Role |
+| :--- | :--- | :--- |
+| `--bg-page` | `#000000` | Void Black shell canvas |
+| `--bg-panel` | `#0a0b0e` | Floating darkroom rail and inspector cards |
+| `--bg-surface` | `#121318` | Interactive surface hover and recessed fields |
+| `--bg-elevated` | `#171820` | Elevated popover and preview surfaces |
+| `--stage-bg` | `#050608` | Canvas stage backdrop |
+| `--ink-primary` | `#ffffff` | Ghost White primary text and inverted primary CTA fill |
+| `--ink-secondary` | `#b8bac6` | Ash Gray secondary body copy |
+| `--ink-muted` | `#9497a6` | Muted metadata and captions (>= 4.5:1 AA on `#000000`, `#0a0b0e`, `#171820`) |
+| `--border-hairline` | `#1e1f26` | Subtle structural dividers |
+| `--border-strong` | `#2f313d` | Graphite crisp frame and input borders |
+| `--accent` | `#9984d8` | Lavender Pulse focus rings and active borders |
+| `--accent-contrast` | `#000000` | Text on Lavender accent |
+| `--status-live` | `#3fcb7f` | Mint Signal live indicator dot and UI switch accent |
 
 ## Typography
 

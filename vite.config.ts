@@ -46,6 +46,26 @@ export default defineConfig({
   worker: {
     format: 'es',
   },
+  build: {
+    rolldownOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('node_modules')) {
+            if (id.includes('react') || id.includes('zustand')) return 'vendor-react';
+            if (id.includes('@radix-ui') || id.includes('motion') || id.includes('lenis')) {
+              return 'vendor-ui';
+            }
+            if (id.includes('@mediapipe')) return 'vendor-vision';
+            if (id.includes('ag-psd')) return 'vendor-psd';
+          }
+          if (id.includes('/src/effects/') || id.includes('\\src\\effects\\')) {
+            return 'effects-engine';
+          }
+          return undefined;
+        },
+      },
+    },
+  },
   test: {
     environment: 'node',
     include: ['src/**/*.test.ts', 'src/**/*.test.tsx'],

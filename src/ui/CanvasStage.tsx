@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { resolveCanvasSize } from '../core/layerStack';
+import { renderOverlayTemplate } from '../core/overlayTemplates';
 import { renderLayerStack } from '../core/renderer';
 import {
   ASPECT_MAP,
@@ -8,7 +9,12 @@ import {
   type InlineCutoutParams,
 } from '../effects/inlineCutout';
 import { useStudioStore } from '../state/studioStore';
+import { OverlayDock } from './OverlayDock';
 import { ScanOverlay } from './ScanOverlay';
+
+const AllCardsGallery = lazy(() =>
+  import('./AllCardsGallery').then((m) => ({ default: m.AllCardsGallery })),
+);
 
 interface CanvasStageProps {
   onUploadFile: (file: File) => void;
@@ -19,6 +25,9 @@ export function CanvasStage({ onUploadFile }: CanvasStageProps) {
   const offscreenRef = useRef<OffscreenCanvas | null>(null);
   const dragCounterRef = useRef(0);
   const [isDragOver, setIsDragOver] = useState(false);
+  const [splitCompare, setSplitCompare] = useState(false);
+  const [splitPercent, setSplitPercent] = useState(50);
+  const [galleryTick, setGalleryTick] = useState(0);
 
   const [dragState, setDragState] = useState<{
     active: boolean;
@@ -44,6 +53,11 @@ export function CanvasStage({ onUploadFile }: CanvasStageProps) {
   const scanAnimNonce = useStudioStore((s) => s.scanAnimNonce);
   const pastCount = useStudioStore((s) => s.past.length);
   const futureCount = useStudioStore((s) => s.future.length);
+  const activeOverlayId = useStudioStore((s) => s.activeOverlayId);
+  const overlayVisible = useStudioStore((s) => s.overlayVisible);
+  const allCardsOpen = useStudioStore((s) => s.allCardsOpen);
+  const overlayCopy = useStudioStore((s) => s.overlayCopy);
+  const brandKit = useStudioStore((s) => s.brandKit);
 
   const setRenderTimeMs = useStudioStore((s) => s.setRenderTimeMs);
   const updateLayerParams = useStudioStore((s) => s.updateLayerParams);
@@ -124,6 +138,15 @@ export function CanvasStage({ onUploadFile }: CanvasStageProps) {
             ctx.clearRect(0, 0, width, height);
             ctx.drawImage(offscreenRef.current, 0, 0);
 
+            if (overlayVisible && activeOverlayId !== 'off' && !showOriginal) {
+              renderOverlayTemplate(ctx, width, height, {
+                templateId: activeOverlayId,
+                copy: overlayCopy,
+                brandKit,
+                artwork: offscreenRef.current,
+              });
+            }
+
             const highlightIdx = dragState.active
               ? dragState.cutoutIndex
               : dragState.hoverIndex;
@@ -140,6 +163,7 @@ export function CanvasStage({ onUploadFile }: CanvasStageProps) {
         }
 
         setRenderTimeMs(Math.round((performance.now() - t0) * 10) / 10);
+        setGalleryTick((t) => t + 1);
       })();
     });
 
@@ -157,6 +181,10 @@ export function CanvasStage({ onUploadFile }: CanvasStageProps) {
     dragState.cutoutIndex,
     dragState.hoverIndex,
     activeCutouts,
+    activeOverlayId,
+    overlayVisible,
+    overlayCopy,
+    brandKit,
     setRenderTimeMs,
   ]);
 
@@ -243,7 +271,7 @@ export function CanvasStage({ onUploadFile }: CanvasStageProps) {
 
   return (
     <section
-      className={`relative flex-1 bg-[var(--stage-bg)] flex flex-col items-center justify-between p-4 sm:p-6 min-h-[52vh] lg:min-h-0 overflow-hidden transition-colors ${
+      className={`relative flex-1 bg-[var(--stage-bg)] lg:rounded-2xl lg:border lg:border-[var(--border-hairline)] lg:shadow-[var(--card-shadow)] flex flex-col items-center justify-between p-4 sm:p-5 min-h-[52vh] lg:min-h-0 overflow-hidden transition-colors ${
         isDragOver ? 'drop-active' : ''
       }`}
       onDragEnter={(e) => {
@@ -291,87 +319,160 @@ export function CanvasStage({ onUploadFile }: CanvasStageProps) {
       </div>
 
       {/* Framed Canvas with architectural registration brackets */}
-      <div className="relative my-auto p-3 sm:p-4 max-w-full max-h-full flex items-center justify-center">
-        <span className="pointer-events-none absolute top-0 left-0 w-3 h-3 border-t border-l border-[var(--border-strong)]" />
-        <span className="pointer-events-none absolute top-0 right-0 w-3 h-3 border-t border-r border-[var(--border-strong)]" />
-        <span className="pointer-events-none absolute bottom-0 left-0 w-3 h-3 border-b border-l border-[var(--border-strong)]" />
-        <span className="pointer-events-none absolute bottom-0 right-0 w-3 h-3 border-b border-r border-[var(--border-strong)]" />
+      <div className="flex-1 min-h-0 w-full flex items-center justify-center">
+        <div className="relative p-3 sm:p-4 max-w-full max-h-full flex items-center justify-center">
+          <span className="pointer-events-none absolute top-0 left-0 w-3 h-3 border-t border-l border-[var(--border-strong)]" />
+          <span className="pointer-events-none absolute top-0 right-0 w-3 h-3 border-t border-r border-[var(--border-strong)]" />
+          <span className="pointer-events-none absolute bottom-0 left-0 w-3 h-3 border-b border-l border-[var(--border-strong)]" />
+          <span className="pointer-events-none absolute bottom-0 right-0 w-3 h-3 border-b border-r border-[var(--border-strong)]" />
 
-        <div className="relative max-w-full max-h-full flex items-center justify-center shadow-2xl shadow-black/25 overflow-hidden bg-zinc-950">
-          <canvas
-            ref={displayCanvasRef}
-            width={canvasSize.width}
-            height={canvasSize.height}
-            onPointerDown={handlePointerDown}
-            onPointerMove={handlePointerMove}
-            onPointerUp={handlePointerUp}
-            onPointerCancel={handlePointerUp}
-            onPointerLeave={() => {
-              if (!dragState.active && dragState.hoverIndex !== -1) {
-                setDragState((prev) => ({ ...prev, hoverIndex: -1 }));
-              }
-            }}
-            style={{
-              cursor: dragState.active
-                ? 'grabbing'
-                : dragState.hoverIndex !== -1
-                  ? 'grab'
-                  : 'default',
-            }}
-            className="block max-w-full max-h-[55vh] lg:max-h-[calc(100vh-11rem)] w-auto h-auto object-contain touch-none"
-          />
+          <div className="relative max-w-full max-h-full flex items-center justify-center shadow-2xl shadow-black/25 overflow-hidden bg-zinc-950">
+            <canvas
+              ref={displayCanvasRef}
+              width={canvasSize.width}
+              height={canvasSize.height}
+              onPointerDown={handlePointerDown}
+              onPointerMove={handlePointerMove}
+              onPointerUp={handlePointerUp}
+              onPointerCancel={handlePointerUp}
+              onPointerLeave={() => {
+                if (!dragState.active && dragState.hoverIndex !== -1) {
+                  setDragState((prev) => ({ ...prev, hoverIndex: -1 }));
+                }
+              }}
+              style={{
+                cursor: dragState.active
+                  ? 'grabbing'
+                  : dragState.hoverIndex !== -1
+                    ? 'grab'
+                    : 'default',
+              }}
+              className="block max-w-full max-h-[55vh] lg:max-h-[calc(100vh-14.5rem)] w-auto h-auto object-contain touch-none"
+            />
+          {splitCompare && workingSource && (
+            <div
+              className="pointer-events-none absolute inset-0 overflow-hidden"
+              style={{ clipPath: `inset(0 ${100 - splitPercent}% 0 0)` }}
+            >
+              <canvas
+                ref={(el) => {
+                  if (!el || !workingSource) return;
+                  if (el.width !== canvasSize.width || el.height !== canvasSize.height) {
+                    el.width = canvasSize.width;
+                    el.height = canvasSize.height;
+                  }
+                  const ctx = el.getContext('2d');
+                  if (ctx) {
+                    ctx.clearRect(0, 0, el.width, el.height);
+                    ctx.drawImage(workingSource, 0, 0, el.width, el.height);
+                  }
+                }}
+                className="block w-full h-full object-contain"
+              />
+              <span className="absolute top-3 left-3 px-2 py-0.5 rounded-full bg-[var(--bg-elevated)]/90 border border-[var(--border-hairline)] font-mono text-[9px] uppercase tracking-wider text-[var(--ink-secondary)]">
+                BEFORE
+              </span>
+            </div>
+          )}
+          {splitCompare && (
+            <>
+              <div
+                className="pointer-events-none absolute top-0 bottom-0 w-0.5 bg-[var(--ink-primary)]"
+                style={{ left: `${splitPercent}%` }}
+              >
+                <div className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 w-7 h-7 rounded-full border border-[var(--border-strong)] bg-[var(--bg-elevated)] text-[var(--ink-primary)] flex items-center justify-center font-mono text-[10px]">
+                  ↔
+                </div>
+              </div>
+              <input
+                type="range"
+                min={5}
+                max={95}
+                value={splitPercent}
+                onChange={(e) => setSplitPercent(Number(e.target.value))}
+                aria-label="Split compare original and processed canvas"
+                className="absolute inset-0 w-full h-full opacity-0 cursor-ew-resize"
+              />
+            </>
+          )}
           <ScanOverlay
             width={canvasSize.width}
             height={canvasSize.height}
             mask={selectedMask}
             scanAnimNonce={scanAnimNonce}
           />
+          </div>
         </div>
       </div>
 
-      {/* Bottom Studio action bar */}
-      <div className="w-full flex flex-wrap items-center justify-center gap-2 pt-2">
-        <button
-          type="button"
-          onPointerDown={() => setShowOriginal(true)}
-          onPointerUp={() => setShowOriginal(false)}
-          onPointerLeave={() => setShowOriginal(false)}
-          onPointerCancel={() => setShowOriginal(false)}
-          className="min-h-[38px] px-3.5 rounded-full border border-[var(--border-strong)] bg-[var(--bg-elevated)] font-mono text-[10px] uppercase tracking-wider text-[var(--ink-primary)] hover:bg-[var(--bg-surface)] select-none transition"
-        >
-          Hold Original
-        </button>
+      {/* Bottom Studio action bar + Light-Stroke Overlay Dock (hidden while All Cards gallery is open) */}
+      {!allCardsOpen && (
+        <div className="relative z-30 w-full shrink-0 flex flex-wrap lg:flex-nowrap items-center justify-between gap-2 pt-2">
+          <div className="flex flex-wrap lg:flex-nowrap items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onPointerDown={() => setShowOriginal(true)}
+              onPointerUp={() => setShowOriginal(false)}
+              onPointerLeave={() => setShowOriginal(false)}
+              onPointerCancel={() => setShowOriginal(false)}
+              className="min-h-[34px] px-2.5 rounded-full border border-[var(--border-strong)] bg-[var(--bg-elevated)] font-mono text-[10px] uppercase tracking-wider text-[var(--ink-primary)] hover:bg-[var(--bg-surface)] select-none transition cursor-pointer"
+            >
+              Original
+            </button>
 
-        <button
-          type="button"
-          onClick={() => triggerScanAnimation()}
-          className="min-h-[38px] px-3.5 rounded-full border border-[var(--border-strong)] bg-[var(--bg-elevated)] font-mono text-[10px] uppercase tracking-wider text-[var(--ink-primary)] hover:bg-[var(--bg-surface)] transition"
-        >
-          Scan Sweep
-        </button>
+            <button
+              type="button"
+              aria-pressed={splitCompare}
+              onClick={() => setSplitCompare((v) => !v)}
+              className={`min-h-[34px] px-2.5 rounded-full border font-mono text-[10px] uppercase tracking-wider transition cursor-pointer ${
+                splitCompare
+                  ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-contrast)] font-semibold'
+                  : 'border-[var(--border-strong)] bg-[var(--bg-elevated)] text-[var(--ink-primary)] hover:bg-[var(--bg-surface)]'
+              }`}
+            >
+              Split
+            </button>
 
-        <button
-          type="button"
-          disabled={pastCount === 0}
-          onClick={undo}
-          className="min-h-[38px] px-3 rounded-full border border-[var(--border-strong)] bg-[var(--bg-elevated)] font-mono text-[10px] uppercase tracking-wider text-[var(--ink-primary)] disabled:opacity-35 transition"
-        >
-          Undo
-        </button>
+            <button
+              type="button"
+              onClick={() => triggerScanAnimation()}
+              className="min-h-[34px] px-2.5 rounded-full border border-[var(--border-strong)] bg-[var(--bg-elevated)] font-mono text-[10px] uppercase tracking-wider text-[var(--ink-primary)] hover:bg-[var(--bg-surface)] transition cursor-pointer"
+            >
+              Scan
+            </button>
 
-        <button
-          type="button"
-          disabled={futureCount === 0}
-          onClick={redo}
-          className="min-h-[38px] px-3 rounded-full border border-[var(--border-strong)] bg-[var(--bg-elevated)] font-mono text-[10px] uppercase tracking-wider text-[var(--ink-primary)] disabled:opacity-35 transition"
-        >
-          Redo
-        </button>
+            <button
+              type="button"
+              disabled={pastCount === 0}
+              onClick={undo}
+              className="lg:hidden min-h-[34px] px-3 rounded-full border border-[var(--border-strong)] bg-[var(--bg-elevated)] font-mono text-[10px] uppercase tracking-wider text-[var(--ink-primary)] disabled:opacity-35 transition"
+            >
+              Undo
+            </button>
 
-        <span className="hidden xl:inline font-mono text-[10px] tracking-widest text-[var(--ink-muted)] uppercase ml-2">
-          SPACE · NEW VARIATION
-        </span>
-      </div>
+            <button
+              type="button"
+              disabled={futureCount === 0}
+              onClick={redo}
+              className="lg:hidden min-h-[34px] px-3 rounded-full border border-[var(--border-strong)] bg-[var(--bg-elevated)] font-mono text-[10px] uppercase tracking-wider text-[var(--ink-primary)] disabled:opacity-35 transition"
+            >
+              Redo
+            </button>
+          </div>
+
+          <OverlayDock />
+
+          <span className="hidden 2xl:inline font-mono text-[10px] tracking-widest text-[var(--ink-muted)] uppercase shrink-0">
+            SPACE · NEW SEED
+          </span>
+        </div>
+      )}
+
+      {allCardsOpen && (
+        <Suspense fallback={null}>
+          <AllCardsGallery key={galleryTick} artworkCanvas={offscreenRef.current} />
+        </Suspense>
+      )}
     </section>
   );
 }
