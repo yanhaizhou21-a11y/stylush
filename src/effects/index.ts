@@ -1,13 +1,16 @@
+import { clearTypeSdfCache } from '../core/typeSdf';
 import type { Effect } from '../core/types';
 import { acidGraphicsEffect } from './acidGraphics';
 import { anthropomorphicPosterEffect } from './anthropomorphicPoster';
 import { asciiEffect } from './ascii';
 import { auraGradientEffect } from './auraGradient';
+import { bioContoursEffect, clearBioFieldCache } from './bioContours';
 import { brutalistPosterEffect } from './brutalistPoster';
 import { chromeTypeEffect } from './chromeType';
 import { constructivistEffect } from './constructivist';
 import { contourEffect } from './contour';
 import { cvTelemetryEffect } from './cvTelemetry';
+import { cyanotypeEffect } from './cyanotype';
 import { depthHeadlineEffect } from './depthHeadline';
 import { dieCutEffect } from './dieCut';
 import { ditherEffect } from './dither';
@@ -18,12 +21,14 @@ import { extrudeTypeEffect } from './extrudeType';
 import { fractalGlassEffect } from './fractalGlass';
 import { fragmentSlitEffect } from './fragmentSlit';
 import { frostedGlassEffect } from './frostedGlass';
+import { gildedNocturneEffect } from './gildedNocturne';
 import { grainEffect } from './grain';
 import { halftoneEffect } from './halftone';
 import { inlineCutoutEffect } from './inlineCutout';
 import { kaleidoscopeEffect } from './kaleidoscope';
 import { lineScanEffect } from './lineScan';
 import { liquidWarpEffect } from './liquidWarp';
+import { clearMicroetchingCache, microetchingEffect } from './microetching';
 import { modularTypeEffect } from './modularType';
 import { opArtEffect } from './opArt';
 import { pixelSortEffect } from './pixelSort';
@@ -81,6 +86,10 @@ export const EFFECTS: Readonly<Record<string, RegisteredEffect>> = {
   [opArtEffect.id]: opArtEffect as unknown as RegisteredEffect,
   [acidGraphicsEffect.id]: acidGraphicsEffect as unknown as RegisteredEffect,
   [constructivistEffect.id]: constructivistEffect as unknown as RegisteredEffect,
+  [cyanotypeEffect.id]: cyanotypeEffect as unknown as RegisteredEffect,
+  [bioContoursEffect.id]: bioContoursEffect as unknown as RegisteredEffect,
+  [microetchingEffect.id]: microetchingEffect as unknown as RegisteredEffect,
+  [gildedNocturneEffect.id]: gildedNocturneEffect as unknown as RegisteredEffect,
 };
 
 export function getEffectById(id: string): RegisteredEffect | undefined {
@@ -89,4 +98,10 @@ export function getEffectById(id: string): RegisteredEffect | undefined {
 
 export function listEffects(): RegisteredEffect[] {
   return Object.values(EFFECTS);
+}
+
+export function clearEffectCaches(): void {
+  clearBioFieldCache();
+  clearMicroetchingCache();
+  clearTypeSdfCache();
 }
