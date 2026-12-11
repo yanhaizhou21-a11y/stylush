@@ -1,7 +1,12 @@
+import {
+  buildSupersampledTypeSdf,
+  STUDIO_FONT_OPTIONS,
+  type StudioTypeFont,
+} from '../core/typeSdf';
 import type { Effect, EffectContext, EffectPreset, ParamSchema } from '../core/types';
-import { hexToRgb01 } from '../core/webgl2';
+import { hexToRgb01, runFragmentShader } from '../core/webgl2';
 
-export type ExtrudeFontFamily = 'Inter' | 'JetBrains Mono';
+export type ExtrudeFontFamily = StudioTypeFont;
 export type ExtrudeAlign = 'left' | 'center' | 'right';
 export type ExtrudeMode = 'parallel' | 'perspective' | 'isometric';
 export type ExtrudeSideStyle = 'smooth' | 'ribbed' | 'wireframe';
@@ -15,6 +20,8 @@ export interface ExtrudeTypeParams extends Record<string, unknown> {
   align: ExtrudeAlign;
   depth: number;
   angle: number;
+  lightAngle: number;
+  wallShading: number;
   extrudeMode: ExtrudeMode;
   taper: number;
   sideStyle: ExtrudeSideStyle;
@@ -39,6 +46,8 @@ export const EXTRUDE_TYPE_DEFAULTS: ExtrudeTypeParams = {
   align: 'center',
   depth: 36,
   angle: 135,
+  lightAngle: 315,
+  wallShading: 75,
   extrudeMode: 'parallel',
   taper: 80,
   sideStyle: 'smooth',
@@ -66,10 +75,7 @@ export const EXTRUDE_TYPE_SCHEMA: ParamSchema<ExtrudeTypeParams> = {
     type: 'segmented',
     group: 'Typography',
     label: 'Font Family',
-    options: [
-      { value: 'Inter', label: 'Inter' },
-      { value: 'JetBrains Mono', label: 'JetBrains Mono' },
-    ],
+    options: STUDIO_FONT_OPTIONS,
   },
   fontSize: {
     type: 'slider',
@@ -124,6 +130,24 @@ export const EXTRUDE_TYPE_SCHEMA: ParamSchema<ExtrudeTypeParams> = {
     max: 180,
     step: 5,
     unit: '°',
+  },
+  lightAngle: {
+    type: 'slider',
+    group: 'Extrusion',
+    label: 'Wall Light Angle',
+    min: 0,
+    max: 360,
+    step: 5,
+    unit: '°',
+  },
+  wallShading: {
+    type: 'slider',
+    group: 'Extrusion',
+    label: 'Wall Specular Shading',
+    min: 0,
+    max: 100,
+    step: 5,
+    unit: '%',
   },
   extrudeMode: {
     type: 'segmented',
@@ -462,63 +486,157 @@ export function computeExtrudeSlices(input: ExtrudeSliceInput): ExtrudeSlice[] {
   return slices;
 }
 
-function drawTextLine(
-  ctx: OffscreenCanvasRenderingContext2D,
-  text: string,
-  anchorX: number,
-  y: number,
-  align: ExtrudeAlign,
-  letterSpacing: number,
-  mode: 'fill' | 'stroke',
-): void {
-  if (letterSpacing === 0 || text.length <= 1) {
-    ctx.textAlign = align;
-    if (mode === 'fill') {
-      ctx.fillText(text, anchorX, y);
-    } else {
-      ctx.strokeText(text, anchorX, y);
-    }
-    return;
-  }
+const EXTRUDE_FRAG = `#version 300 es
+precision highp float;
 
-  const chars = Array.from(text);
-  const widths = chars.map((ch) => ctx.measureText(ch).width);
-  const totalWidth =
-    widths.reduce((sum, w) => sum + w, 0) +
-    letterSpacing * Math.max(0, chars.length - 1);
+in vec2 v_uv;
+out vec4 fragColor;
 
-  let cursorX = anchorX;
-  if (align === 'center') {
-    cursorX = anchorX - totalWidth * 0.5;
-  } else if (align === 'right') {
-    cursorX = anchorX - totalWidth;
-  }
+uniform sampler2D u_image;
+uniform sampler2D u_extra;
+uniform sampler2D u_mask;
+uniform int u_hasMask;
+uniform vec2 u_resolution;
 
-  ctx.textAlign = 'left';
-  for (let i = 0; i < chars.length; i++) {
-    if (mode === 'fill') {
-      ctx.fillText(chars[i], cursorX, y);
-    } else {
-      ctx.strokeText(chars[i], cursorX, y);
-    }
-    cursorX += widths[i] + letterSpacing;
+uniform float u_depthPx;
+uniform float u_angleRad;
+uniform float u_lightRad;
+uniform float u_wallShading;
+uniform float u_mode; // 0=parallel, 1=perspective, 2=isometric
+uniform float u_taper; // back scale [0.5..1]
+uniform float u_sideStyle; // 0=smooth, 1=ribbed, 2=wireframe
+uniform float u_useGrad;
+uniform float u_outlineNorm;
+uniform float u_highlight;
+uniform float u_shadowOpacity;
+uniform float u_bgOpacity;
+uniform vec3 u_faceColor;
+uniform vec3 u_sideColor;
+uniform vec3 u_sideEndColor;
+uniform vec3 u_outlineColor;
+uniform vec3 u_bgColor;
+
+vec2 toGlyphUv(vec2 uv) {
+  if (u_mode > 1.5) {
+    // Inverse of isometric shear matrix (1, -0.22; 0.32, 0.92) around center
+    vec2 p = uv - 0.5;
+    float det = 1.0 * 0.92 - (-0.22) * 0.32;
+    vec2 inv = vec2(0.92 * p.x - 0.32 * p.y, 0.22 * p.x + 1.0 * p.y) / det;
+    return inv + 0.5;
   }
+  return uv;
 }
 
-function drawLines(
-  ctx: OffscreenCanvasRenderingContext2D,
-  lines: string[],
-  anchorX: number,
-  startY: number,
-  lineH: number,
-  align: ExtrudeAlign,
-  letterSpacing: number,
-  mode: 'fill' | 'stroke',
-): void {
-  for (let i = 0; i < lines.length; i++) {
-    drawTextLine(ctx, lines[i], anchorX, startY + i * lineH, align, letterSpacing, mode);
-  }
+float sampleSdf(vec2 uv) {
+  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return 0.0;
+  return texture(u_extra, uv).a;
 }
+
+vec2 sdfGradient(vec2 uv) {
+  vec2 px = 1.5 / max(u_resolution, vec2(1.0));
+  float dx = sampleSdf(uv + vec2(px.x, 0.0)) - sampleSdf(uv - vec2(px.x, 0.0));
+  float dy = sampleSdf(uv + vec2(0.0, px.y)) - sampleSdf(uv - vec2(0.0, px.y));
+  return vec2(dx, dy);
+}
+
+void main() {
+  vec4 bg = texture(u_image, v_uv);
+  vec3 base = mix(u_bgColor, bg.rgb, u_bgOpacity);
+
+  vec2 glyphUv = toGlyphUv(v_uv);
+  vec2 dirPx = vec2(cos(u_angleRad), sin(u_angleRad));
+  vec2 stepUvMax = (dirPx * u_depthPx) / max(u_resolution, vec2(1.0));
+
+  // Cast soft drop shadow from back extrusion silhouette
+  if (u_shadowOpacity > 0.001) {
+    vec2 backUv = glyphUv - stepUvMax * 1.15;
+    if (u_mode > 0.5 && u_mode < 1.5) {
+      backUv = (backUv - 0.5) / max(0.45, u_taper) + 0.5;
+    }
+    if (backUv.x >= 0.0 && backUv.x <= 1.0 && backUv.y >= 0.0 && backUv.y <= 1.0) {
+      float shadowHalo = smoothstep(0.1, 0.92, texture(u_extra, backUv).b);
+      base = mix(base, base * 0.16, shadowHalo * u_shadowOpacity);
+    }
+  }
+
+  float frontSdf = sampleSdf(glyphUv);
+  float frontCov = (glyphUv.x >= 0.0 && glyphUv.x <= 1.0 && glyphUv.y >= 0.0 && glyphUv.y <= 1.0)
+    ? texture(u_extra, glyphUv).r
+    : 0.0;
+
+  // Raymarch side walls along extrusion direction from front (t=0) to back (t=1)
+  const int STEPS = 72;
+  float hitT = -1.0;
+  vec2 hitUv = glyphUv;
+  for (int i = 1; i <= STEPS; i++) {
+    float t = float(i) / float(STEPS);
+    vec2 sampleUv = glyphUv - stepUvMax * t;
+    if (u_mode > 0.5 && u_mode < 1.5) {
+      float sc = mix(1.0, u_taper, t);
+      sampleUv = (sampleUv - 0.5) / max(0.45, sc) + 0.5;
+    }
+    float s = sampleSdf(sampleUv);
+    if (s >= 0.5) {
+      hitT = t;
+      hitUv = sampleUv;
+      break;
+    }
+  }
+
+  vec3 outRgb = base;
+
+  if (hitT >= 0.0 && frontCov < 0.99) {
+    vec3 wallCol = (u_useGrad > 0.5)
+      ? mix(u_sideColor, u_sideEndColor, hitT)
+      : u_sideColor;
+
+    // Exact 3D wall normal from silhouette SDF gradient
+    vec2 grad = sdfGradient(hitUv);
+    vec2 surfN = (length(grad) > 1e-4) ? normalize(-grad) : -dirPx;
+    vec3 wallN = normalize(vec3(surfN * 0.92, 0.35 - hitT * 0.25));
+    vec3 lightDir = normalize(vec3(cos(u_lightRad), sin(u_lightRad), 0.55));
+    float lambert = max(0.0, dot(wallN, lightDir));
+    float rimSpec = pow(max(0.0, dot(reflect(-lightDir, wallN), vec3(0.0, 0.0, 1.0))), 16.0);
+
+    float depthFade = mix(1.0, 0.36, hitT);
+    // Crease ambient occlusion near front face seam
+    float creaseAo = mix(0.68, 1.0, smoothstep(0.0, 0.18, hitT));
+    float lit = mix(depthFade, depthFade * (0.45 + 0.65 * lambert) * creaseAo + rimSpec * 0.32, u_wallShading);
+
+    if (u_sideStyle > 0.5 && u_sideStyle < 1.5) {
+      // Ribbed bands
+      float rib = step(0.5, fract(hitT * 9.0));
+      lit *= mix(0.48, 1.08, rib);
+    } else if (u_sideStyle >= 1.5) {
+      // Wireframe contour slices
+      float sliceBand = 1.0 - smoothstep(0.0, 0.16, abs(fract(hitT * 10.0) - 0.5));
+      float edgeBand = 1.0 - smoothstep(0.0, 0.03, abs(sampleSdf(hitUv) - 0.5));
+      lit *= mix(0.18, 1.15, max(sliceBand * 0.85, edgeBand));
+    }
+
+    vec3 shadedWall = clamp(wallCol * lit, 0.0, 1.0);
+    outRgb = mix(outRgb, shadedWall, 1.0 - frontCov);
+  }
+
+  // Front face fill + optional outline + crisp edge highlight
+  if (frontCov > 0.005) {
+    vec3 face = u_faceColor;
+    if (u_highlight > 0.5) {
+      float edgeStrip = (1.0 - smoothstep(0.5, 0.54, frontSdf)) * frontCov;
+      face = mix(face, vec3(1.0), edgeStrip * 0.45);
+    }
+    if (u_outlineNorm > 0.001) {
+      float fw = max(fwidth(frontSdf), 0.004);
+      float innerEdge = smoothstep(0.5 + u_outlineNorm - fw, 0.5 + u_outlineNorm + fw, frontSdf);
+      face = mix(u_outlineColor, face, innerEdge);
+    }
+    outRgb = mix(outRgb, face, frontCov);
+  }
+
+  float maskVal = (u_hasMask == 1) ? texture(u_mask, v_uv).r : 1.0;
+  fragColor = vec4(mix(bg.rgb, outRgb, maskVal), bg.a);
+}
+`;
 
 export const extrudeTypeEffect: Effect<ExtrudeTypeParams> = {
   id: 'extrudeType',
@@ -529,124 +647,53 @@ export const extrudeTypeEffect: Effect<ExtrudeTypeParams> = {
   presets: EXTRUDE_TYPE_PRESETS,
   render(ctx: EffectContext<ExtrudeTypeParams>) {
     const { width, height } = ctx.out;
-    const outCtx = ctx.out.getContext('2d');
-    if (!outCtx) return;
-
     const p = ctx.params;
-    outCtx.clearRect(0, 0, width, height);
-    outCtx.fillStyle = p.bgColor;
-    outCtx.fillRect(0, 0, width, height);
-
-    if (p.bgOpacity > 0) {
-      outCtx.save();
-      outCtx.globalAlpha = p.bgOpacity;
-      outCtx.drawImage(ctx.source, 0, 0, width, height);
-      outCtx.restore();
-    }
-
-    const lines = p.text
-      .split('\n')
-      .map((l) => l.trim())
-      .filter(Boolean);
-    if (lines.length === 0) return;
-
     const scale = width / 900;
-    const pxSize = Math.max(16, p.fontSize * scale);
-    const lineH = pxSize * p.lineHeight;
-    const startY = height * 0.5 - ((lines.length - 1) * lineH) * 0.5;
-    const anchorX =
-      p.align === 'left'
-        ? width * 0.08
-        : p.align === 'right'
-          ? width * 0.92
-          : width * 0.5;
-    const spacingPx = p.letterSpacing * scale;
 
-    const rad = (p.angle * Math.PI) / 180;
-    const dx = Math.cos(rad);
-    const dy = Math.sin(rad);
-    const steps = Math.max(1, Math.round(p.depth * scale));
-
-    const fontStack =
-      p.fontFamily === 'JetBrains Mono'
-        ? `"JetBrains Mono", ui-monospace, monospace`
-        : `"Inter", system-ui, sans-serif`;
-
-    outCtx.save();
-    outCtx.font = `800 ${pxSize}px ${fontStack}`;
-    outCtx.textBaseline = 'middle';
-    outCtx.lineJoin = 'round';
-
-    if (p.extrudeMode === 'isometric') {
-      outCtx.translate(width * 0.5, height * 0.5);
-      outCtx.transform(1, -0.22, 0.32, 0.92, 0, 0);
-      outCtx.translate(-width * 0.5, -height * 0.5);
-    }
-
-    const slices = computeExtrudeSlices({
-      steps,
-      dx,
-      dy,
-      extrudeMode: p.extrudeMode,
-      taper: p.taper,
-      sideColor: p.sideColor,
-      sideEndColor: p.sideEndColor,
-      useSideGradient: p.useSideGradient,
-      sideStyle: p.sideStyle,
+    const sdfTex = buildSupersampledTypeSdf({
+      width,
+      height,
+      text: p.text,
+      fontFamily: p.fontFamily,
+      fontWeight: '800',
+      fontSize: p.fontSize,
+      lineHeight: p.lineHeight,
+      letterSpacing: p.letterSpacing,
+      align: p.align,
+      autoFit: true,
+      bevelRadiusPx: 14,
+      spreadPx: 28,
     });
 
-    if (p.shadowOpacity > 0 && slices.length > 0) {
-      outCtx.save();
-      outCtx.shadowColor = `rgba(0, 0, 0, ${p.shadowOpacity})`;
-      outCtx.shadowBlur = Math.max(8, 22 * scale);
-      outCtx.shadowOffsetX = dx * (steps + 8 * scale);
-      outCtx.shadowOffsetY = dy * (steps + 8 * scale);
-      outCtx.fillStyle = slices[0].color;
-      drawLines(outCtx, lines, anchorX, startY, lineH, p.align, spacingPx, 'fill');
-      outCtx.restore();
-    }
+    const modeIdx = p.extrudeMode === 'parallel' ? 0 : p.extrudeMode === 'perspective' ? 1 : 2;
+    const styleIdx = p.sideStyle === 'smooth' ? 0 : p.sideStyle === 'ribbed' ? 1 : 2;
 
-    const wireframeLineWidth = Math.max(1, 1.5 * scale);
-    for (let i = 0; i < slices.length; i++) {
-      const slice = slices[i];
-      outCtx.save();
-      if (slice.scale !== 1) {
-        outCtx.translate(width * 0.5 + slice.offsetX, height * 0.5 + slice.offsetY);
-        outCtx.scale(slice.scale, slice.scale);
-        outCtx.translate(-width * 0.5, -height * 0.5);
-      } else {
-        outCtx.translate(slice.offsetX, slice.offsetY);
-      }
-
-      if (p.sideStyle === 'wireframe') {
-        outCtx.strokeStyle = slice.color;
-        outCtx.lineWidth = wireframeLineWidth;
-        drawLines(outCtx, lines, anchorX, startY, lineH, p.align, spacingPx, 'stroke');
-      } else {
-        outCtx.fillStyle = slice.color;
-        drawLines(outCtx, lines, anchorX, startY, lineH, p.align, spacingPx, 'fill');
-      }
-      outCtx.restore();
-    }
-
-    if (p.highlightEdge) {
-      outCtx.save();
-      outCtx.translate(-dx * 0.75 * scale, -dy * 0.75 * scale);
-      outCtx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
-      outCtx.lineWidth = Math.max(1, 1.5 * scale);
-      drawLines(outCtx, lines, anchorX, startY, lineH, p.align, spacingPx, 'stroke');
-      outCtx.restore();
-    }
-
-    outCtx.fillStyle = p.faceColor;
-    drawLines(outCtx, lines, anchorX, startY, lineH, p.align, spacingPx, 'fill');
-
-    if (p.faceOutline > 0) {
-      outCtx.strokeStyle = p.outlineColor;
-      outCtx.lineWidth = Math.max(0.5, p.faceOutline * scale);
-      drawLines(outCtx, lines, anchorX, startY, lineH, p.align, spacingPx, 'stroke');
-    }
-
-    outCtx.restore();
+    runFragmentShader({
+      source: ctx.source,
+      fragmentSource: EXTRUDE_FRAG,
+      out: ctx.out,
+      mask: ctx.mask,
+      scope: ctx.scope,
+      extraTexture: sdfTex,
+      uniforms: {
+        u_depthPx: Math.max(2, p.depth * scale),
+        u_angleRad: (p.angle * Math.PI) / 180,
+        u_lightRad: (p.lightAngle * Math.PI) / 180,
+        u_wallShading: Math.max(0, Math.min(1, p.wallShading / 100)),
+        u_mode: modeIdx,
+        u_taper: Math.max(0.5, Math.min(1, p.taper / 100)),
+        u_sideStyle: styleIdx,
+        u_useGrad: p.useSideGradient ? 1 : 0,
+        u_outlineNorm: p.faceOutline > 0 ? Math.min(0.28, (p.faceOutline * scale) / 28) : 0,
+        u_highlight: p.highlightEdge ? 1 : 0,
+        u_shadowOpacity: Math.max(0, Math.min(1, p.shadowOpacity)),
+        u_bgOpacity: Math.max(0, Math.min(1, p.bgOpacity)),
+        u_faceColor: hexToRgb01(p.faceColor),
+        u_sideColor: hexToRgb01(p.sideColor),
+        u_sideEndColor: hexToRgb01(p.sideEndColor),
+        u_outlineColor: hexToRgb01(p.outlineColor),
+        u_bgColor: hexToRgb01(p.bgColor),
+      },
+    });
   },
 };

@@ -1,11 +1,11 @@
+import {
+  drawTrackedTextLine,
+  measureTrackedLineWidth,
+  type StudioTypeFont,
+} from '../core/typeSdf';
 import type { Effect, EffectContext, EffectPreset, ParamSchema } from '../core/types';
 
-export type DepthFontFamily =
-  | 'Clash Grotesk'
-  | 'Switzer'
-  | 'IBM Plex Mono'
-  | 'Inter'
-  | 'JetBrains Mono';
+export type DepthFontFamily = StudioTypeFont;
 export type DepthKickerPos = 'top' | 'bottom';
 export type DepthBlendMode = 'normal' | 'screen' | 'overlay' | 'difference';
 export type DepthCutoutMode = 'auto-subject' | 'luma-bright' | 'luma-dark' | 'horizon-split';
@@ -585,25 +585,56 @@ export function computeSubjectAlphaMask(
       crs[i] = cr;
     }
 
-    // Average top, left, and right border pixels for background estimate
-    let sumY = 0;
-    let sumCb = 0;
-    let sumCr = 0;
-    let borderCount = 0;
-    const addSample = (idx: number) => {
-      sumY += ys[idx];
-      sumCb += cbs[idx];
-      sumCr += crs[idx];
-      borderCount++;
+    // 3-cluster perimeter background model (top, left, right border regions)
+    const sampleRegionAvg = (
+      xStart: number,
+      xEnd: number,
+      yStart: number,
+      yEnd: number,
+    ): [number, number, number] => {
+      let sY = 0;
+      let sCb = 0;
+      let sCr = 0;
+      let cnt = 0;
+      for (let y = yStart; y < yEnd; y++) {
+        for (let x = xStart; x < xEnd; x++) {
+          const idx = y * width + x;
+          sY += ys[idx];
+          sCb += cbs[idx];
+          sCr += crs[idx];
+          cnt++;
+        }
+      }
+      const d = Math.max(1, cnt);
+      return [sY / d, sCb / d, sCr / d];
     };
-    for (let x = 0; x < width; x++) addSample(x);
-    for (let y = 1; y < Math.floor(height * 0.85); y++) {
-      addSample(y * width);
-      addSample(y * width + (width - 1));
-    }
-    const bgY = sumY / Math.max(1, borderCount);
-    const bgCb = sumCb / Math.max(1, borderCount);
-    const bgCr = sumCr / Math.max(1, borderCount);
+
+    const topCluster = sampleRegionAvg(0, width, 0, 1);
+    const leftCluster = sampleRegionAvg(0, 1, 1, Math.max(2, Math.floor(height * 0.85)));
+    const rightCluster = sampleRegionAvg(
+      Math.max(0, width - 1),
+      width,
+      1,
+      Math.max(2, Math.floor(height * 0.85)),
+    );
+    const clusters = [topCluster, leftCluster, rightCluster];
+    const bgY = (topCluster[0] + leftCluster[0] + rightCluster[0]) / 3;
+    const bgCb = (topCluster[1] + leftCluster[1] + rightCluster[1]) / 3;
+    const bgCr = (topCluster[2] + leftCluster[2] + rightCluster[2]) / 3;
+
+    const minClusterDist = (idx: number): number => {
+      let best = 1e9;
+      for (let c = 0; c < clusters.length; c++) {
+        const [cy, ccb, ccr] = clusters[c];
+        const d = Math.hypot(
+          (ys[idx] - cy) * 0.82,
+          (cbs[idx] - ccb) * 1.25,
+          (crs[idx] - ccr) * 1.25,
+        );
+        if (d < best) best = d;
+      }
+      return best;
+    };
 
     const colorDist = (i: number, j: number): number => {
       const dy = ys[i] - ys[j];
@@ -657,11 +688,7 @@ export function computeSubjectAlphaMask(
       for (let x = 0; x < width; x++) {
         const i = y * width + x;
         const nx = x / Math.max(1, width - 1) - 0.5;
-        const bgDiff = Math.hypot(
-          (ys[i] - bgY) * 0.82,
-          (cbs[i] - bgCb) * 1.25,
-          (crs[i] - bgCr) * 1.25,
-        );
+        const bgDiff = minClusterDist(i);
         const prior = Math.max(0, 1 - Math.hypot(nx * 1.15, ny * 0.88) * 1.28) * cpWeight * 0.26;
         const score = Math.min(1, geo[i] * 0.72 + bgDiff * 0.65 + prior);
         raw[i] = smoothstep(options.threshold, options.threshold + softness, score);
@@ -669,26 +696,76 @@ export function computeSubjectAlphaMask(
     }
   }
 
-  // 1-pass 3x3 edge-smoothing box filter + optional inversion
-  const out = new Uint8ClampedArray(n);
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      let acc = 0;
-      let cnt = 0;
-      for (let oy = -1; oy <= 1; oy++) {
-        const yy = y + oy;
-        if (yy < 0 || yy >= height) continue;
-        for (let ox = -1; ox <= 1; ox++) {
-          const xx = x + ox;
-          if (xx < 0 || xx >= width) continue;
-          acc += raw[yy * width + xx];
-          cnt++;
+  // Edge-aware guided refinement on >=32px working masks; 3x3 box smooth on tiny synthetic arrays
+  const refined = new Float32Array(n);
+  if (width >= 32 && height >= 32 && options.mode !== 'horizon-split') {
+    const r = 4;
+    const eps = 0.004;
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        let sumI = 0;
+        let sumP = 0;
+        let sumII = 0;
+        let sumIP = 0;
+        let cnt = 0;
+        const y0 = Math.max(0, y - r);
+        const y1 = Math.min(height - 1, y + r);
+        const x0 = Math.max(0, x - r);
+        const x1 = Math.min(width - 1, x + r);
+        for (let yy = y0; yy <= y1; yy += 2) {
+          for (let xx = x0; xx <= x1; xx += 2) {
+            const idx = yy * width + xx;
+            const c = idx * 4;
+            const I =
+              (0.299 * (rgba[c] ?? 0) + 0.587 * (rgba[c + 1] ?? 0) + 0.114 * (rgba[c + 2] ?? 0)) /
+              255;
+            const P = raw[idx];
+            sumI += I;
+            sumP += P;
+            sumII += I * I;
+            sumIP += I * P;
+            cnt++;
+          }
         }
+        const meanI = sumI / cnt;
+        const meanP = sumP / cnt;
+        const varI = sumII / cnt - meanI * meanI;
+        const covIP = sumIP / cnt - meanI * meanP;
+        const a = covIP / (varI + eps);
+        const b = meanP - a * meanI;
+        const cIdx = (y * width + x) * 4;
+        const centerI =
+          (0.299 * (rgba[cIdx] ?? 0) +
+            0.587 * (rgba[cIdx + 1] ?? 0) +
+            0.114 * (rgba[cIdx + 2] ?? 0)) /
+          255;
+        refined[y * width + x] = Math.max(0, Math.min(1, a * centerI + b));
       }
-      const alpha = acc / Math.max(1, cnt);
-      const finalAlpha = options.invertMask ? 1 - alpha : alpha;
-      out[y * width + x] = Math.max(0, Math.min(255, Math.round(finalAlpha * 255)));
     }
+  } else {
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        let acc = 0;
+        let cnt = 0;
+        for (let oy = -1; oy <= 1; oy++) {
+          const yy = y + oy;
+          if (yy < 0 || yy >= height) continue;
+          for (let ox = -1; ox <= 1; ox++) {
+            const xx = x + ox;
+            if (xx < 0 || xx >= width) continue;
+            acc += raw[yy * width + xx];
+            cnt++;
+          }
+        }
+        refined[y * width + x] = acc / Math.max(1, cnt);
+      }
+    }
+  }
+
+  const out = new Uint8ClampedArray(n);
+  for (let i = 0; i < n; i++) {
+    const finalAlpha = options.invertMask ? 1 - refined[i] : refined[i];
+    out[i] = Math.max(0, Math.min(255, Math.round(finalAlpha * 255)));
   }
 
   return out;
@@ -714,15 +791,7 @@ function measureTrackedLine(
   pxSize: number,
   trackingEm: number,
 ): number {
-  if (Math.abs(trackingEm) < 0.001) {
-    return ctx.measureText(line).width;
-  }
-  const extra = trackingEm * pxSize;
-  const chars = Array.from(line);
-  return (
-    chars.reduce((acc, ch) => acc + ctx.measureText(ch).width, 0) +
-    Math.max(0, chars.length - 1) * extra
-  );
+  return measureTrackedLineWidth(ctx, line, trackingEm * pxSize);
 }
 
 function drawTrackedLine(
@@ -734,31 +803,7 @@ function drawTrackedLine(
   trackingEm: number,
   mode: 'fill' | 'stroke' = 'fill',
 ): void {
-  if (Math.abs(trackingEm) < 0.001) {
-    if (mode === 'stroke') {
-      ctx.strokeText(line, centerX, y);
-    } else {
-      ctx.fillText(line, centerX, y);
-    }
-    return;
-  }
-  const extra = trackingEm * pxSize;
-  const chars = Array.from(line);
-  const widths = chars.map((ch) => ctx.measureText(ch).width);
-  const totalWidth =
-    widths.reduce((acc, w) => acc + w, 0) + Math.max(0, chars.length - 1) * extra;
-  let cursorX = centerX - totalWidth * 0.5;
-  ctx.save();
-  ctx.textAlign = 'left';
-  for (let i = 0; i < chars.length; i++) {
-    if (mode === 'stroke') {
-      ctx.strokeText(chars[i], cursorX, y);
-    } else {
-      ctx.fillText(chars[i], cursorX, y);
-    }
-    cursorX += widths[i] + extra;
-  }
-  ctx.restore();
+  drawTrackedTextLine(ctx, line, centerX, y, trackingEm * pxSize, 'center', mode);
 }
 
 export const depthHeadlineEffect: Effect<DepthHeadlineParams> = {
@@ -796,10 +841,10 @@ export const depthHeadlineEffect: Effect<DepthHeadlineParams> = {
       outCtx.fillRect(0, 0, width, height);
     }
 
-    // 2. Build clean border-connected foreground mask at working resolution
+    // 2. Build clean 480px border-connected foreground mask at working resolution
     let maskCanvas: OffscreenCanvas | null = null;
     if (p.depthMix > 0 || p.previewMask) {
-      const maxDim = 240;
+      const maxDim = 480;
       const mScale = Math.min(1, maxDim / Math.max(width, height));
       const mw = Math.max(16, Math.round(width * mScale));
       const mh = Math.max(16, Math.round(height * mScale));
@@ -896,15 +941,18 @@ export const depthHeadlineEffect: Effect<DepthHeadlineParams> = {
         );
       }
 
-      // Physical cast shadow strictly onto the headline pixels (never creating a dirty halo around the background)
+      // Feathered multi-tap directional cast shadow strictly onto headline pixels
       if (maskCanvas && p.subjectShadow > 0 && p.depthMix > 0 && !p.previewMask) {
-        const shadowStrength = Math.max(0, Math.min(0.85, (p.subjectShadow / 100) * 0.72));
+        const shadowStrength = Math.max(0, Math.min(0.85, (p.subjectShadow / 100) * 0.78));
         tCtx.save();
         tCtx.globalCompositeOperation = 'source-atop';
         const offsets: ReadonlyArray<[number, number, number]> = [
-          [-4 * layout.scale, 8 * layout.scale, 0.3],
-          [0, 12 * layout.scale, 0.5],
-          [4 * layout.scale, 8 * layout.scale, 0.3],
+          [-7 * layout.scale, 6 * layout.scale, 0.14],
+          [-4 * layout.scale, 10 * layout.scale, 0.22],
+          [0, 12 * layout.scale, 0.28],
+          [0, 18 * layout.scale, 0.18],
+          [4 * layout.scale, 10 * layout.scale, 0.22],
+          [7 * layout.scale, 6 * layout.scale, 0.14],
         ];
         for (const [ox, oy, weight] of offsets) {
           tCtx.globalAlpha = shadowStrength * weight;

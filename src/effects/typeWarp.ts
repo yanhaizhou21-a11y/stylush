@@ -1,3 +1,8 @@
+import {
+  buildSupersampledTypeSdf,
+  STUDIO_FONT_OPTIONS,
+  type StudioTypeFont,
+} from '../core/typeSdf';
 import type { Effect, EffectContext, EffectPreset, ParamSchema } from '../core/types';
 import { type GlUniformValue, hexToRgb01, runFragmentShader } from '../core/webgl2';
 
@@ -12,7 +17,7 @@ export type TypeWarpMode =
 
 export interface TypeWarpParams extends Record<string, unknown> {
   text: string;
-  fontFamily: 'Inter' | 'JetBrains Mono';
+  fontFamily: StudioTypeFont;
   fontSize: number;
   lineHeight: number;
   letterSpacing: number;
@@ -64,10 +69,7 @@ export const TYPE_WARP_SCHEMA: ParamSchema<TypeWarpParams> = {
     type: 'segmented',
     group: 'Copy',
     label: 'Typeface',
-    options: [
-      { value: 'Inter', label: 'Inter' },
-      { value: 'JetBrains Mono', label: 'JetBrains Mono' },
-    ],
+    options: STUDIO_FONT_OPTIONS,
   },
   fontSize: {
     type: 'slider',
@@ -366,86 +368,6 @@ export function buildTypeWarpUniforms(params: TypeWarpParams): TypeWarpUniforms 
   };
 }
 
-function drawTrackedLine(
-  ctx: OffscreenCanvasRenderingContext2D,
-  line: string,
-  centerX: number,
-  y: number,
-  tracking: number,
-  strokeOnly: boolean,
-): void {
-  if (Math.abs(tracking) < 0.01) {
-    ctx.textAlign = 'center';
-    if (strokeOnly) {
-      ctx.strokeText(line, centerX, y);
-    } else {
-      ctx.fillText(line, centerX, y);
-    }
-    return;
-  }
-
-  const chars = [...line];
-  if (chars.length === 0) return;
-
-  const widths = chars.map((ch) => ctx.measureText(ch).width);
-  const totalWidth =
-    widths.reduce((sum, w) => sum + w, 0) + tracking * Math.max(0, chars.length - 1);
-
-  ctx.textAlign = 'left';
-  let cursorX = centerX - totalWidth * 0.5;
-  for (let i = 0; i < chars.length; i++) {
-    if (strokeOnly) {
-      ctx.strokeText(chars[i], cursorX, y);
-    } else {
-      ctx.fillText(chars[i], cursorX, y);
-    }
-    cursorX += widths[i] + tracking;
-  }
-}
-
-function renderTextCanvas(
-  width: number,
-  height: number,
-  params: TypeWarpParams,
-): OffscreenCanvas {
-  const canvas = new OffscreenCanvas(width, height);
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return canvas;
-
-  const lines = params.text
-    .split('\n')
-    .map((l) => l.trim())
-    .filter(Boolean);
-  const scaleFactor = width / 900;
-  const pxSize = Math.max(16, params.fontSize * scaleFactor);
-  const lineH = pxSize * params.lineHeight;
-  const tracking = params.letterSpacing * scaleFactor;
-  const fontStack =
-    params.fontFamily === 'JetBrains Mono'
-      ? '"JetBrains Mono", ui-monospace, monospace'
-      : '"Inter", system-ui, sans-serif';
-
-  ctx.clearRect(0, 0, width, height);
-  ctx.font = `700 ${pxSize}px ${fontStack}`;
-  ctx.textBaseline = 'middle';
-
-  if (params.strokeOnly) {
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = Math.max(1, params.strokeWidth * scaleFactor);
-    ctx.lineJoin = 'round';
-    ctx.miterLimit = 2;
-  } else {
-    ctx.fillStyle = '#ffffff';
-  }
-
-  const totalH = (lines.length - 1) * lineH;
-  const startY = height * 0.5 - totalH * 0.5;
-  for (let i = 0; i < lines.length; i++) {
-    drawTrackedLine(ctx, lines[i], width * 0.5, startY + i * lineH, tracking, params.strokeOnly);
-  }
-  return canvas;
-}
-
 const TYPE_WARP_FRAG = `#version 300 es
 precision highp float;
 
@@ -466,6 +388,8 @@ uniform float u_angleRad;
 uniform float u_centerX;
 uniform float u_centerY;
 uniform float u_chromatic;
+uniform float u_strokeOnly;
+uniform float u_strokeNorm;
 uniform vec3 u_inkColor;
 uniform vec3 u_bgColor;
 uniform float u_bgOpacity;
@@ -480,7 +404,14 @@ float sampleText(vec2 coord) {
   if (coord.x < 0.0 || coord.x > 1.0 || coord.y < 0.0 || coord.y > 1.0) {
     return 0.0;
   }
-  return texture(u_extra, coord).a;
+  float sdf = texture(u_extra, coord).a;
+  float fw = clamp(fwidth(sdf), 0.002, 0.04);
+  if (u_strokeOnly > 0.5) {
+    float outer = smoothstep(0.5 - fw, 0.5 + fw, sdf);
+    float inner = smoothstep(0.5 + u_strokeNorm - fw, 0.5 + u_strokeNorm + fw, sdf);
+    return clamp(outer - inner, 0.0, 1.0);
+  }
+  return smoothstep(0.5 - fw, 0.5 + fw, sdf);
 }
 
 void main() {
@@ -570,7 +501,21 @@ export const typeWarpEffect: Effect<TypeWarpParams> = {
 
   render(ctx: EffectContext<TypeWarpParams>): void {
     const { params, out } = ctx;
-    const textCanvas = renderTextCanvas(out.width, out.height, params);
+    const scaleFactor = out.width / 900;
+    const sdfTex = buildSupersampledTypeSdf({
+      width: out.width,
+      height: out.height,
+      text: params.text,
+      fontFamily: params.fontFamily,
+      fontWeight: '700',
+      fontSize: params.fontSize,
+      lineHeight: params.lineHeight,
+      letterSpacing: params.letterSpacing,
+      align: 'center',
+      autoFit: true,
+      bevelRadiusPx: 12,
+      spreadPx: 24,
+    });
 
     runFragmentShader({
       source: ctx.source,
@@ -578,8 +523,12 @@ export const typeWarpEffect: Effect<TypeWarpParams> = {
       out,
       mask: ctx.mask,
       scope: ctx.scope,
-      extraTexture: textCanvas,
-      uniforms: buildTypeWarpUniforms(params),
+      extraTexture: sdfTex,
+      uniforms: {
+        ...buildTypeWarpUniforms(params),
+        u_strokeOnly: params.strokeOnly ? 1 : 0,
+        u_strokeNorm: Math.max(0.015, Math.min(0.28, (params.strokeWidth * scaleFactor) / 24)),
+      },
     });
   },
 };

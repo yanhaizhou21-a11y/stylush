@@ -1,17 +1,26 @@
+import { createRNG } from '../core/rng';
+import {
+  drawTrackedTextLine,
+  fitMultilineTextSize,
+  resolveStudioFontStack,
+  STUDIO_FONT_OPTIONS,
+  type StudioTypeFont,
+} from '../core/typeSdf';
 import type { Effect, EffectContext, EffectPreset, ParamSchema } from '../core/types';
-import { buildScopeMaskCanvas } from '../core/webgl2';
+import { applyScopeMask2D } from '../core/webgl2';
 
 export interface TypeMaskParams extends Record<string, unknown> {
   text: string;
   fontSize: number;
   lineHeight: number;
-  fontFamily: 'Inter' | 'JetBrains Mono';
+  fontFamily: StudioTypeFont;
   fontWeight: '500' | '700' | '900';
   letterSpacing: number;
   align: 'left' | 'center' | 'right';
   offsetX: number;
   offsetY: number;
   uppercase: boolean;
+  autoFit: boolean;
   invertMask: boolean;
   bgColor: string;
   bgOpacity: number;
@@ -20,6 +29,10 @@ export interface TypeMaskParams extends Record<string, unknown> {
   imageZoom: number;
   imageOffsetX: number;
   imageOffsetY: number;
+  imageContrast: number;
+  innerShadow: number;
+  dropShadow: number;
+  paperGrain: number;
 }
 
 export const TYPE_MASK_DEFAULTS: TypeMaskParams = {
@@ -33,6 +46,7 @@ export const TYPE_MASK_DEFAULTS: TypeMaskParams = {
   offsetX: 0,
   offsetY: 0,
   uppercase: false,
+  autoFit: true,
   invertMask: false,
   bgColor: '#09090b',
   bgOpacity: 100,
@@ -41,6 +55,10 @@ export const TYPE_MASK_DEFAULTS: TypeMaskParams = {
   imageZoom: 110,
   imageOffsetX: 0,
   imageOffsetY: 0,
+  imageContrast: 112,
+  innerShadow: 20,
+  dropShadow: 0,
+  paperGrain: 15,
 };
 
 export const TYPE_MASK_SCHEMA: ParamSchema<TypeMaskParams> = {
@@ -55,10 +73,7 @@ export const TYPE_MASK_SCHEMA: ParamSchema<TypeMaskParams> = {
     type: 'segmented',
     group: 'Typography',
     label: 'Typeface',
-    options: [
-      { value: 'Inter', label: 'Inter' },
-      { value: 'JetBrains Mono', label: 'JetBrains Mono' },
-    ],
+    options: STUDIO_FONT_OPTIONS,
   },
   fontWeight: {
     type: 'segmented',
@@ -130,6 +145,11 @@ export const TYPE_MASK_SCHEMA: ParamSchema<TypeMaskParams> = {
     group: 'Typography',
     label: 'Uppercase',
   },
+  autoFit: {
+    type: 'toggle',
+    group: 'Typography',
+    label: 'Auto-Fit Width',
+  },
   invertMask: {
     type: 'toggle',
     group: 'Mask & Ground',
@@ -180,6 +200,42 @@ export const TYPE_MASK_SCHEMA: ParamSchema<TypeMaskParams> = {
     min: -50,
     max: 50,
     step: 1,
+    unit: '%',
+  },
+  imageContrast: {
+    type: 'slider',
+    group: 'Mask & Ground',
+    label: 'Fill Contrast',
+    min: 70,
+    max: 160,
+    step: 2,
+    unit: '%',
+  },
+  innerShadow: {
+    type: 'slider',
+    group: 'Mask & Ground',
+    label: 'Inner Depth Shadow',
+    min: 0,
+    max: 100,
+    step: 5,
+    unit: '%',
+  },
+  dropShadow: {
+    type: 'slider',
+    group: 'Mask & Ground',
+    label: 'Drop Shadow',
+    min: 0,
+    max: 100,
+    step: 5,
+    unit: '%',
+  },
+  paperGrain: {
+    type: 'slider',
+    group: 'Mask & Ground',
+    label: 'Poster Stock Grain',
+    min: 0,
+    max: 100,
+    step: 5,
     unit: '%',
   },
   strokeWidth: {
@@ -369,7 +425,7 @@ export function computeTypeMaskLayout(
   const fontSize = Math.max(12, params.fontSize * scaleFactor);
   const lineHeightPx = fontSize * params.lineHeight;
   const letterSpacingPx = params.letterSpacing * scaleFactor;
-  const fontSpec = `${params.fontWeight} ${fontSize}px "${params.fontFamily}", system-ui, sans-serif`;
+  const fontSpec = resolveStudioFontStack(params.fontFamily, params.fontWeight, fontSize);
 
   const anchorX =
     width * ALIGN_ANCHOR_RATIO[params.align] + (params.offsetX / 100) * width;
@@ -409,53 +465,7 @@ export function computeTypeMaskLayout(
  * Draws a single line of text with manual character tracking so letterSpacing
  * behaves consistently across all Canvas 2D implementations.
  */
-export function drawTrackedText(
-  ctx: OffscreenCanvasRenderingContext2D,
-  text: string,
-  x: number,
-  y: number,
-  letterSpacing: number,
-  align: 'left' | 'center' | 'right',
-  mode: 'fill' | 'stroke',
-): void {
-  if (!text) return;
-
-  const chars = Array.from(text);
-  if (letterSpacing === 0 || chars.length <= 1) {
-    ctx.save();
-    ctx.textAlign = align;
-    if (mode === 'fill') {
-      ctx.fillText(text, x, y);
-    } else {
-      ctx.strokeText(text, x, y);
-    }
-    ctx.restore();
-    return;
-  }
-
-  const widths = chars.map((ch) => ctx.measureText(ch).width);
-  const totalWidth =
-    widths.reduce((sum, w) => sum + w, 0) + letterSpacing * (chars.length - 1);
-
-  let curX = x;
-  if (align === 'center') {
-    curX = x - totalWidth * 0.5;
-  } else if (align === 'right') {
-    curX = x - totalWidth;
-  }
-
-  ctx.save();
-  ctx.textAlign = 'left';
-  for (let i = 0; i < chars.length; i++) {
-    if (mode === 'fill') {
-      ctx.fillText(chars[i], curX, y);
-    } else {
-      ctx.strokeText(chars[i], curX, y);
-    }
-    curX += widths[i] + letterSpacing;
-  }
-  ctx.restore();
-}
+export const drawTrackedText = drawTrackedTextLine;
 
 function renderTypeMaskLayer(
   targetCtx: OffscreenCanvasRenderingContext2D,
@@ -464,14 +474,44 @@ function renderTypeMaskLayer(
   layout: TypeMaskLayout,
   width: number,
   height: number,
+  seed: number,
 ): void {
-  const { imageRect, lines, lineYs, anchorX, letterSpacingPx, fontSpec } = layout;
+  const { imageRect, lines } = layout;
+
+  let activeFontSize = layout.fontSize;
+  let activeTracking = layout.letterSpacingPx;
+  let activeLineH = layout.lineHeightPx;
+  let activeFontSpec = layout.fontSpec;
+  let activeLineYs = layout.lineYs;
+
+  const probe = new OffscreenCanvas(16, 16).getContext('2d');
+  if (probe && params.autoFit && lines.length > 0) {
+    const fitted = fitMultilineTextSize(
+      probe,
+      lines,
+      params.fontFamily,
+      params.fontWeight,
+      layout.fontSize,
+      layout.letterSpacingPx,
+      width * 0.88,
+    );
+    if (fitted < layout.fontSize) {
+      const ratio = fitted / layout.fontSize;
+      activeFontSize = fitted;
+      activeTracking = layout.letterSpacingPx * ratio;
+      activeLineH = layout.lineHeightPx * ratio;
+      activeFontSpec = resolveStudioFontStack(params.fontFamily, params.fontWeight, activeFontSize);
+      const totalH = Math.max(0, lines.length - 1) * activeLineH;
+      const startY = height * 0.5 - totalH * 0.5 + (params.offsetY / 100) * height;
+      activeLineYs = lines.map((_, i) => startY + i * activeLineH);
+    }
+  }
 
   const textLayer = new OffscreenCanvas(width, height);
   const tCtx = textLayer.getContext('2d');
   if (!tCtx) return;
 
-  tCtx.font = fontSpec;
+  tCtx.font = activeFontSpec;
   tCtx.textBaseline = 'middle';
   tCtx.fillStyle = '#ffffff';
 
@@ -479,9 +519,9 @@ function renderTypeMaskLayer(
     drawTrackedText(
       tCtx,
       lines[i],
-      anchorX,
-      lineYs[i],
-      letterSpacingPx,
+      layout.anchorX,
+      activeLineYs[i],
+      activeTracking,
       layout.align,
       'fill',
     );
@@ -492,6 +532,10 @@ function renderTypeMaskLayer(
     tCtx.fillStyle = params.bgColor;
     tCtx.fillRect(0, 0, width, height);
   } else {
+    tCtx.save();
+    if (params.imageContrast !== 100) {
+      tCtx.filter = `contrast(${params.imageContrast}%)`;
+    }
     tCtx.drawImage(
       source,
       imageRect.x,
@@ -499,6 +543,32 @@ function renderTypeMaskLayer(
       imageRect.width,
       imageRect.height,
     );
+    tCtx.restore();
+  }
+
+  if (params.innerShadow > 0) {
+    tCtx.save();
+    tCtx.globalCompositeOperation = 'source-atop';
+    tCtx.shadowColor = `rgba(0, 0, 0, ${Math.min(0.85, (params.innerShadow / 100) * 0.72)})`;
+    tCtx.shadowBlur = Math.max(4, 14 * layout.scaleFactor);
+    tCtx.shadowOffsetX = 0;
+    tCtx.shadowOffsetY = 4 * layout.scaleFactor;
+    tCtx.strokeStyle = 'rgba(0, 0, 0, 0.5)';
+    tCtx.lineWidth = Math.max(2, 4 * layout.scaleFactor);
+    tCtx.font = activeFontSpec;
+    tCtx.textBaseline = 'middle';
+    for (let i = 0; i < lines.length; i++) {
+      drawTrackedText(
+        tCtx,
+        lines[i],
+        layout.anchorX,
+        activeLineYs[i],
+        activeTracking,
+        layout.align,
+        'stroke',
+      );
+    }
+    tCtx.restore();
   }
 
   targetCtx.clearRect(0, 0, width, height);
@@ -506,6 +576,10 @@ function renderTypeMaskLayer(
   const bgAlpha = Math.max(0, Math.min(1, params.bgOpacity / 100));
 
   if (params.invertMask) {
+    targetCtx.save();
+    if (params.imageContrast !== 100) {
+      targetCtx.filter = `contrast(${params.imageContrast}%)`;
+    }
     targetCtx.drawImage(
       source,
       imageRect.x,
@@ -513,6 +587,7 @@ function renderTypeMaskLayer(
       imageRect.width,
       imageRect.height,
     );
+    targetCtx.restore();
     if (bgAlpha > 0) {
       targetCtx.save();
       targetCtx.globalAlpha = bgAlpha;
@@ -536,12 +611,21 @@ function renderTypeMaskLayer(
       targetCtx.fillRect(0, 0, width, height);
       targetCtx.restore();
     }
-    targetCtx.drawImage(textLayer, 0, 0);
+    if (params.dropShadow > 0) {
+      targetCtx.save();
+      targetCtx.shadowColor = `rgba(0, 0, 0, ${Math.min(0.85, (params.dropShadow / 100) * 0.78)})`;
+      targetCtx.shadowBlur = Math.max(8, 22 * layout.scaleFactor);
+      targetCtx.shadowOffsetY = 8 * layout.scaleFactor;
+      targetCtx.drawImage(textLayer, 0, 0);
+      targetCtx.restore();
+    } else {
+      targetCtx.drawImage(textLayer, 0, 0);
+    }
   }
 
   if (layout.strokeWidthPx > 0) {
     targetCtx.save();
-    targetCtx.font = fontSpec;
+    targetCtx.font = activeFontSpec;
     targetCtx.textBaseline = 'middle';
     targetCtx.strokeStyle = params.strokeColor;
     targetCtx.lineWidth = layout.strokeWidthPx;
@@ -551,12 +635,26 @@ function renderTypeMaskLayer(
       drawTrackedText(
         targetCtx,
         lines[i],
-        anchorX,
-        lineYs[i],
-        letterSpacingPx,
+        layout.anchorX,
+        activeLineYs[i],
+        activeTracking,
         layout.align,
         'stroke',
       );
+    }
+    targetCtx.restore();
+  }
+
+  if (params.paperGrain > 0) {
+    const rng = createRNG(seed ^ 0x3b71);
+    const count = Math.round(1400 * (params.paperGrain / 100));
+    targetCtx.save();
+    for (let i = 0; i < count; i++) {
+      const gx = rng() * width;
+      const gy = rng() * height;
+      const alpha = (0.04 + rng() * 0.08) * (params.paperGrain / 100);
+      targetCtx.fillStyle = rng() < 0.5 ? `rgba(255,255,255,${alpha})` : `rgba(0,0,0,${alpha})`;
+      targetCtx.fillRect(gx, gy, 1.5, 1.5);
     }
     targetCtx.restore();
   }
@@ -577,24 +675,10 @@ export const typeMaskEffect: Effect<TypeMaskParams> = {
     const outCtx = out.getContext('2d');
     if (!outCtx) return;
 
+    const seed = Math.round(ctx.rng() * 999983);
     const layout = computeTypeMaskLayout(params, W, H);
-    const maskCanvas = buildScopeMaskCanvas(ctx.mask, ctx.scope, W, H);
-
-    if (!maskCanvas) {
-      renderTypeMaskLayer(outCtx, source, params, layout, W, H);
-      return;
-    }
-
-    const composed = new OffscreenCanvas(W, H);
-    const cCtx = composed.getContext('2d');
-    if (!cCtx) return;
-
-    renderTypeMaskLayer(cCtx, source, params, layout, W, H);
-    cCtx.globalCompositeOperation = 'destination-in';
-    cCtx.drawImage(maskCanvas, 0, 0);
-
-    outCtx.clearRect(0, 0, W, H);
-    outCtx.drawImage(source, 0, 0, W, H);
-    outCtx.drawImage(composed, 0, 0);
+    applyScopeMask2D(outCtx, source, ctx.mask, ctx.scope, W, H, (targetCtx) => {
+      renderTypeMaskLayer(targetCtx, source, params, layout, W, H, seed);
+    });
   },
 };

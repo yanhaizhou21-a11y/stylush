@@ -18,11 +18,28 @@ function ensureWorkerFontsLoaded(): Promise<void> {
         weight: '600',
         style: 'normal',
       }),
+      new FontFace(
+        'Clash Grotesk',
+        'url(/font/ClashGrotesk_Complete/Fonts/WEB/fonts/ClashGrotesk-Variable.woff2)',
+        { weight: '200 700', style: 'normal' },
+      ),
+      new FontFace(
+        'Switzer',
+        'url(/font/Switzer_Complete/Fonts/WEB/fonts/Switzer-Variable.woff2)',
+        { weight: '100 900', style: 'normal' },
+      ),
+      new FontFace(
+        'IBM Plex Mono',
+        'url(/font/IBM_Plex_Mono/IBMPlexMono-SemiBold.ttf)',
+        { weight: '600', style: 'normal' },
+      ),
     ];
 
-    const loaded = await Promise.all(faces.map((f) => f.load()));
-    for (const face of loaded) {
-      self.fonts.add(face);
+    const settled = await Promise.allSettled(faces.map((f) => f.load()));
+    for (const res of settled) {
+      if (res.status === 'fulfilled') {
+        self.fonts.add(res.value);
+      }
     }
   })();
 
