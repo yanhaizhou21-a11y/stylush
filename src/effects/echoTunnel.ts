@@ -1,3 +1,4 @@
+import { drawTrackedTextLine } from '../core/typeSdf';
 import type { Effect, EffectContext, EffectPreset, ParamSchema } from '../core/types';
 import { hexToRgb01 } from '../core/webgl2';
 
@@ -497,47 +498,6 @@ export function computeEchoStep(input: EchoStepInput): EchoStepResult {
   };
 }
 
-function drawTrackedLine(
-  ctx: OffscreenCanvasRenderingContext2D,
-  text: string,
-  centerX: number,
-  centerY: number,
-  letterSpacing: number,
-  mode: 'fill' | 'stroke',
-): void {
-  if (!text) return;
-
-  const chars = Array.from(text);
-  if (letterSpacing === 0 || chars.length <= 1) {
-    ctx.save();
-    ctx.textAlign = 'center';
-    if (mode === 'fill') {
-      ctx.fillText(text, centerX, centerY);
-    } else {
-      ctx.strokeText(text, centerX, centerY);
-    }
-    ctx.restore();
-    return;
-  }
-
-  const widths = chars.map((ch) => ctx.measureText(ch).width);
-  const totalWidth =
-    widths.reduce((sum, w) => sum + w, 0) + letterSpacing * (chars.length - 1);
-  let curX = centerX - totalWidth * 0.5;
-
-  ctx.save();
-  ctx.textAlign = 'left';
-  for (let i = 0; i < chars.length; i++) {
-    if (mode === 'fill') {
-      ctx.fillText(chars[i], curX, centerY);
-    } else {
-      ctx.strokeText(chars[i], curX, centerY);
-    }
-    curX += widths[i] + letterSpacing;
-  }
-  ctx.restore();
-}
-
 function drawMultiline(
   ctx: OffscreenCanvasRenderingContext2D,
   lines: string[],
@@ -547,7 +507,15 @@ function drawMultiline(
 ): void {
   const startY = -((lines.length - 1) * lineHeightPx) * 0.5;
   for (let l = 0; l < lines.length; l++) {
-    drawTrackedLine(ctx, lines[l], 0, startY + l * lineHeightPx, letterSpacingPx, mode);
+    drawTrackedTextLine(
+      ctx,
+      lines[l],
+      0,
+      startY + l * lineHeightPx,
+      letterSpacingPx,
+      'center',
+      mode,
+    );
   }
 }
 

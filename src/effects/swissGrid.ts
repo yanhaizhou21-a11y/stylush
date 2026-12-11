@@ -1,3 +1,4 @@
+import { drawTrackedTextLine } from '../core/typeSdf';
 import type { Effect, EffectContext, EffectPreset, ParamSchema } from '../core/types';
 
 export type SwissSurfaceMode = 'poster' | 'windowed' | 'overlay' | 'tinted';
@@ -1181,22 +1182,7 @@ function drawTrackedText(
   trackingPx: number,
   align: 'left' | 'right',
 ): void {
-  if (!text) return;
-  if (Math.abs(trackingPx) < 0.01) {
-    ctx.textAlign = align;
-    ctx.fillText(text, x, y);
-    return;
-  }
-
-  const totalW = measureTrackedText(ctx, text, trackingPx);
-  let cursorX = align === 'right' ? x - totalW : x;
-  ctx.textAlign = 'left';
-
-  for (let i = 0; i < text.length; i++) {
-    const ch = text[i];
-    ctx.fillText(ch, cursorX, y);
-    cursorX += ctx.measureText(ch).width + trackingPx;
-  }
+  drawTrackedTextLine(ctx, text, x, y, trackingPx, align, 'fill');
 }
 
 function findLargestCellRect(

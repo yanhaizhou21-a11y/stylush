@@ -1,4 +1,5 @@
 import { REBUS_ICONS, type RebusIcon } from '../assets/rebusIcons';
+import { clamp } from '../core/colorUtils';
 import type {
   Effect,
   EffectContext,
@@ -47,10 +48,6 @@ const FONT_STACK_MAP: Readonly<Record<RebusFontFamily, string>> = {
 };
 
 const TOKEN_REGEX = /\[(\d*)(?:[xX](\d+))?\]/g;
-
-function clamp(value: number, min: number, max: number): number {
-  return Math.min(max, Math.max(min, value));
-}
 
 export function parseRebusTokens(input: string): RebusToken[] {
   const tokens: RebusToken[] = [];
