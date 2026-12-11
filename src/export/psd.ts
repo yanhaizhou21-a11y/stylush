@@ -2,6 +2,11 @@ import { writePsd, type BlendMode as PsdBlendMode, type Layer as PsdLayer } from
 import { createRNG } from '../core/rng';
 import type { BlendMode, Layer, Mask } from '../core/types';
 import { getEffectById } from '../effects';
+import {
+  CYANOTYPE_PAPER_HEX,
+  type CyanotypeParams,
+  renderCyanotypePass,
+} from '../effects/cyanotype';
 
 export interface ExportPsdOptions {
   masterSource: ImageBitmap;
@@ -12,12 +17,18 @@ export interface ExportPsdOptions {
   filename?: string;
 }
 
+export interface PsdLayerMaskInput {
+  imageData: ImageData;
+  defaultColor?: number;
+}
+
 export interface PsdLayerInput {
   name: string;
   imageData: ImageData;
   opacity: number;
   hidden: boolean;
   blendMode: BlendMode;
+  mask?: PsdLayerMaskInput;
 }
 
 function mapBlendMode(mode: BlendMode): PsdBlendMode {
@@ -31,6 +42,67 @@ function mapBlendMode(mode: BlendMode): PsdBlendMode {
     default:
       return 'normal';
   }
+}
+
+export interface BuildCyanotypePsdLayersOptions {
+  width: number;
+  height: number;
+  paperImageData: ImageData;
+  emulsionImageData: ImageData;
+  borderMaskImageData?: ImageData;
+  opacity: number;
+  hidden: boolean;
+  blendMode: BlendMode;
+}
+
+/**
+ * Builds the structured 3-layer PSD stack for a Solar Cyanotype layer:
+ * 1. `Paper Margin` (base fill layer)
+ * 2. `Cyanotype Emulsion` (toned subject + procedural grain, masked by border when provided)
+ * 3. `Brush Border Mask` (grayscale mask reference layer when border is enabled)
+ */
+export function buildCyanotypePsdLayers({
+  paperImageData,
+  emulsionImageData,
+  borderMaskImageData,
+  opacity,
+  hidden,
+  blendMode,
+}: BuildCyanotypePsdLayersOptions): PsdLayerInput[] {
+  const result: PsdLayerInput[] = [
+    {
+      name: 'Paper Margin',
+      imageData: paperImageData,
+      opacity,
+      hidden,
+      blendMode,
+    },
+    {
+      name: 'Cyanotype Emulsion',
+      imageData: emulsionImageData,
+      opacity,
+      hidden,
+      blendMode,
+      mask: borderMaskImageData
+        ? {
+            imageData: borderMaskImageData,
+            defaultColor: 0,
+          }
+        : undefined,
+    },
+  ];
+
+  if (borderMaskImageData) {
+    result.push({
+      name: 'Brush Border Mask',
+      imageData: borderMaskImageData,
+      opacity: 1,
+      hidden: true,
+      blendMode: 'normal',
+    });
+  }
+
+  return result;
 }
 
 /**
@@ -51,6 +123,16 @@ export function composePsdDocument(
     right: width,
     bottom: height,
     imageData: item.imageData,
+    mask: item.mask
+      ? {
+          left: 0,
+          top: 0,
+          right: width,
+          bottom: height,
+          defaultColor: item.mask.defaultColor ?? 0,
+          imageData: item.mask.imageData,
+        }
+      : undefined,
   }));
 
   return writePsd({
@@ -83,10 +165,69 @@ export async function buildLayeredPsdBuffer({
     });
   }
 
-  // 2. Each effect layer rendered non-destructively onto its own PSD layer
+  // 2. Each effect layer rendered non-destructively onto its own PSD layer(s)
   for (const layer of layers) {
     const effect = getEffectById(layer.effectId);
     if (!effect) continue;
+
+    if (layer.effectId === 'cyanotype') {
+      const cyanParams = layer.params as CyanotypeParams;
+      const paperCanvas = new OffscreenCanvas(width, height);
+      const paperCtx = paperCanvas.getContext('2d');
+      const emulsionCanvas = new OffscreenCanvas(width, height);
+      const emulsionCtx = emulsionCanvas.getContext('2d');
+      if (!paperCtx || !emulsionCtx) continue;
+
+      paperCtx.fillStyle = CYANOTYPE_PAPER_HEX;
+      paperCtx.fillRect(0, 0, width, height);
+
+      await renderCyanotypePass(
+        {
+          source: masterSource,
+          mask: masksByLayerId[layer.id] ?? null,
+          params: cyanParams,
+          rng: createRNG(layer.seed),
+          out: emulsionCanvas,
+          scope: layer.scope,
+        },
+        1,
+      );
+
+      let borderMaskImageData: ImageData | undefined;
+      if (cyanParams.borderEnabled) {
+        const borderCanvas = new OffscreenCanvas(width, height);
+        const borderCtx = borderCanvas.getContext('2d');
+        if (borderCtx) {
+          await renderCyanotypePass(
+            {
+              source: masterSource,
+              mask: masksByLayerId[layer.id] ?? null,
+              params: cyanParams,
+              rng: createRNG(layer.seed),
+              out: borderCanvas,
+              scope: layer.scope,
+            },
+            2,
+          );
+          borderMaskImageData = borderCtx.getImageData(0, 0, width, height);
+        }
+      }
+
+      psdLayers.push(
+        ...buildCyanotypePsdLayers({
+          width,
+          height,
+          paperImageData: paperCtx.getImageData(0, 0, width, height),
+          emulsionImageData: emulsionCtx.getImageData(0, 0, width, height),
+          borderMaskImageData,
+          opacity: layer.opacity,
+          hidden: !layer.visible,
+          blendMode: layer.blendMode,
+        }),
+      );
+      continue;
+    }
+
     const layerCanvas = new OffscreenCanvas(width, height);
     const layerCtx = layerCanvas.getContext('2d');
     if (!layerCtx) continue;

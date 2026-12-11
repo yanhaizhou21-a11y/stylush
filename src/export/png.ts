@@ -1,4 +1,10 @@
 import * as Comlink from 'comlink';
+import type { BrandKit } from '../core/brandKit';
+import {
+  type OverlayCopyState,
+  type OverlayTemplateId,
+  renderOverlayTemplate,
+} from '../core/overlayTemplates';
 import type { Layer, Mask } from '../core/types';
 import type { ExportWorkerApi } from './exportTypes';
 
@@ -16,6 +22,12 @@ function getExportWorker(): Comlink.Remote<ExportWorkerApi> {
   return exportRemote;
 }
 
+export interface ExportOverlayConfig {
+  templateId: OverlayTemplateId;
+  copy: OverlayCopyState;
+  brandKit: BrandKit;
+}
+
 export interface ExportPngOptions {
   masterSource: ImageBitmap;
   layers: ReadonlyArray<Layer>;
@@ -24,6 +36,7 @@ export interface ExportPngOptions {
   baseHeight: number;
   scale: 1 | 2 | 4;
   filename?: string;
+  overlay?: ExportOverlayConfig | null;
 }
 
 /**
@@ -38,11 +51,12 @@ export async function exportCanvasPng({
   baseHeight,
   scale,
   filename,
+  overlay,
 }: ExportPngOptions): Promise<void> {
   const remote = getExportWorker();
   const clone = await createImageBitmap(masterSource);
 
-  const blob = await remote.exportPng(
+  let blob = await remote.exportPng(
     Comlink.transfer(
       {
         source: clone,
@@ -55,6 +69,26 @@ export async function exportCanvasPng({
       [clone],
     ),
   );
+
+  if (overlay && overlay.templateId !== 'off') {
+    const artBitmap = await createImageBitmap(blob);
+    try {
+      const comp = new OffscreenCanvas(artBitmap.width, artBitmap.height);
+      const cCtx = comp.getContext('2d');
+      if (cCtx) {
+        cCtx.drawImage(artBitmap, 0, 0);
+        renderOverlayTemplate(cCtx, artBitmap.width, artBitmap.height, {
+          templateId: overlay.templateId,
+          copy: overlay.copy,
+          brandKit: overlay.brandKit,
+          artwork: artBitmap,
+        });
+        blob = await comp.convertToBlob({ type: 'image/png' });
+      }
+    } finally {
+      artBitmap.close();
+    }
+  }
 
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
