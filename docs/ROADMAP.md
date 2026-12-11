@@ -45,3 +45,10 @@ The following phases are backlog (do not build until Phase 1 is complete and app
 - Real in-browser segmentation (`@mediapipe/tasks-vision`)
 - Batch preset apply (one preset across multiple images)
 - Randomize seed & exploration workflow
+
+## Phase 6: Generative Expansion, Type SDF Upgrades & Studio Workbench
+- Shared Web Worker Structure Tensor + Saliency Lobe field (`src/core/structureField.ts`)
+- New effects: `25 BIO CONTOURS`, `26 MICROETCHING`, `27 GILDED NOCTURNE`
+- Core Poster Display Type upgrades (`Y2K Chrome`, `3D Extrude`, `Type Warp`, `Type Mask`, `Depth Headline`) with 2x supersampled Euclidean SDF
+- Studio UI rebuild (Light Workbench + Darkroom dual themes, live-editable Overlay Cards, Brand Kit + Guidelines Sheet, 20-orb + 12 two-tone + multi-stop Gradient library)
+- Active engineering logs tracked in `docs/daily/README.md`
