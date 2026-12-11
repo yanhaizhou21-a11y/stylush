@@ -8,6 +8,13 @@ export function createLayerId(): string {
   return `layer-${Date.now().toString(36)}-${layerCounter++}`;
 }
 
+export function cloneLayers(layers: ReadonlyArray<Layer>): Layer[] {
+  return layers.map((l) => ({
+    ...l,
+    params: structuredClone(l.params),
+  }));
+}
+
 export function createLayer(
   effectId: string,
   seed?: number,

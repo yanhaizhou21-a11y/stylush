@@ -1,7 +1,25 @@
 export type EffectCategory = 'pixel' | 'type' | 'color' | 'distort' | 'overlay';
 export type EffectScope = 'whole' | 'subject' | 'background' | 'per-cell';
 export type BlendMode = 'normal' | 'multiply' | 'screen' | 'overlay';
-export type ScanAlgorithm = 'subdivision' | 'cutout';
+export type ScanAlgorithm = 'subdivision' | 'cutout' | 'structure';
+
+export interface StructureFieldData {
+  width: number;
+  height: number;
+  tangentX: Float32Array;
+  tangentY: Float32Array;
+  coherence: Float32Array;
+  luminance: Float32Array;
+  ridgeEnergy: Float32Array;
+}
+
+export interface LobeSeed {
+  x: number;
+  y: number;
+  radius: number;
+  weight: number;
+  depthIndex: number;
+}
 
 export interface RgbColor {
   r: number;
@@ -66,6 +84,9 @@ export interface Mask {
   cells: MaskCell[];
   cutouts: CutoutBox[];
   coverTransform: CoverTransform | null;
+  structureField?: StructureFieldData;
+  lobeSeeds?: LobeSeed[];
+  isUniformSource?: boolean;
 }
 
 export interface ParamBase {

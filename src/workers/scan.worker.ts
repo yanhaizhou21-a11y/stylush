@@ -4,6 +4,7 @@ import {
   runSubdivisionScan,
   samplePerimeterBgColor,
 } from '../core/scannerAlgorithms';
+import { runStructureScan } from '../core/structureField';
 import type { CutoutBox, Mask, RgbColor } from '../core/types';
 
 export interface SubdivisionScanRequest {
@@ -31,6 +32,13 @@ export interface CutoutScanRequest {
   manualCutouts: ReadonlyArray<CutoutBox>;
 }
 
+export interface StructureScanRequest {
+  sourceId: number;
+  seed: number;
+  sigma: number;
+  lobeCount: number;
+}
+
 export interface ScanWorkerApi {
   setSource(
     sourceId: number,
@@ -38,6 +46,7 @@ export interface ScanWorkerApi {
   ): { width: number; height: number; bgSampleColor: RgbColor };
   scanSubdivision(req: SubdivisionScanRequest): Mask;
   scanCutouts(req: CutoutScanRequest): Mask;
+  scanStructure(req: StructureScanRequest): Mask;
   dispose(): void;
 }
 
@@ -102,6 +111,34 @@ const api: ScanWorkerApi = {
       cachedSource.height,
       req,
     );
+  },
+
+  scanStructure(req) {
+    if (!cachedSource || cachedSource.sourceId !== req.sourceId) {
+      throw new Error(`Scan source ${req.sourceId} not loaded in worker`);
+    }
+    const mask = runStructureScan(
+      cachedSource.data,
+      cachedSource.width,
+      cachedSource.height,
+      cachedSource.bgSampleColor,
+      {
+        seed: req.seed,
+        sigma: req.sigma,
+        lobeCount: req.lobeCount,
+      },
+    );
+    const sf = mask.structureField;
+    if (sf) {
+      return Comlink.transfer(mask, [
+        sf.tangentX.buffer,
+        sf.tangentY.buffer,
+        sf.coherence.buffer,
+        sf.luminance.buffer,
+        sf.ridgeEnergy.buffer,
+      ]);
+    }
+    return mask;
   },
 
   dispose() {

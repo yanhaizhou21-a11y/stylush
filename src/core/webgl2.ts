@@ -58,6 +58,38 @@ export function buildScopeMaskCanvas(
   return canvas;
 }
 
+/**
+ * Renders a Canvas 2D effect through an optional scope mask (`subject`/`background`/`per-cell`).
+ * Avoids repeating scratch-canvas + `destination-in` compositing across Canvas 2D effects.
+ */
+export function applyScopeMask2D(
+  outCtx: OffscreenCanvasRenderingContext2D,
+  source: ImageBitmap,
+  mask: Mask | null,
+  scope: EffectScope,
+  width: number,
+  height: number,
+  renderLayer: (ctx: OffscreenCanvasRenderingContext2D) => void,
+): void {
+  const maskCanvas = buildScopeMaskCanvas(mask, scope, width, height);
+  if (!maskCanvas) {
+    renderLayer(outCtx);
+    return;
+  }
+
+  const composed = new OffscreenCanvas(width, height);
+  const cCtx = composed.getContext('2d');
+  if (!cCtx) return;
+
+  renderLayer(cCtx);
+  cCtx.globalCompositeOperation = 'destination-in';
+  cCtx.drawImage(maskCanvas, 0, 0);
+
+  outCtx.clearRect(0, 0, width, height);
+  outCtx.drawImage(source, 0, 0, width, height);
+  outCtx.drawImage(composed, 0, 0);
+}
+
 const VERTEX_SHADER_SOURCE = `#version 300 es
 precision highp float;
 

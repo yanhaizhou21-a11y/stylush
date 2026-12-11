@@ -2,6 +2,7 @@ import * as Comlink from 'comlink';
 import type {
   CutoutScanRequest,
   ScanWorkerApi,
+  StructureScanRequest,
   SubdivisionScanRequest,
 } from '../workers/scan.worker';
 import type { Mask, RgbColor } from './types';
@@ -54,6 +55,20 @@ export class MaskProvider {
     this.latestSeqByKey.set(key, seq);
 
     const mask = await this.remote.scanCutouts(req);
+    if (this.latestSeqByKey.get(key) !== seq) {
+      return null;
+    }
+    return mask;
+  }
+
+  async scanStructure(
+    key: string,
+    req: StructureScanRequest,
+  ): Promise<Mask | null> {
+    const seq = (this.latestSeqByKey.get(key) ?? 0) + 1;
+    this.latestSeqByKey.set(key, seq);
+
+    const mask = await this.remote.scanStructure(req);
     if (this.latestSeqByKey.get(key) !== seq) {
       return null;
     }
