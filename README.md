@@ -7,14 +7,14 @@ Load any image, stack non-destructive generative effects (WebGL2 GLSL & Canvas 2
 ![TypeScript Strict](https://img.shields.io/badge/TypeScript-Strict-3178C6?style=flat-square)
 ![WebGL2 + Canvas 2D](https://img.shields.io/badge/Renderer-WebGL2%20%2B%20Canvas%202D-0EA5E9?style=flat-square)
 ![Offline PWA](https://img.shields.io/badge/Offline-PWA%20Ready-10B981?style=flat-square)
-![31 Live Effects](https://img.shields.io/badge/Effects-31%20Live-18181B?style=flat-square)
+![43 Live Effects](https://img.shields.io/badge/Effects-43%20Live-18181B?style=flat-square)
 ![License: MIT](https://img.shields.io/badge/License-MIT-52525B?style=flat-square)
 
 ---
 
 ## Key Capabilities
 
-- **31 Live Effects Across 5 Categories** — Browse effects in a hover-preview index (`IndexView`) or stack them in the Studio via a category-grouped visual swatch picker (`Pixel`, `Type`, `Color`, `Distort`, `Overlay`).
+- **43 Live Effects Across 5 Categories** — Browse effects in a hover-preview index (`IndexView`) or stack them in the Studio via a category-grouped visual swatch picker (`Pixel`, `Type`, `Color`, `Distort`, `Overlay`).
 - **Non-Destructive Layer Stack** — Reorder layers, toggle visibility, adjust opacity, switch blend modes (`normal`, `multiply`, `screen`, `overlay`), and scope effects to `whole`, `subject`, `background`, or `per-cell`.
 - **Deterministic & Shareable** — Powered by a seeded Mulberry32 PRNG (`src/core/rng.ts`): the same seed and parameters always produce identical pixels. Save presets to IndexedDB (`idb-keyval`) or share states via URL hash.
 - **Off-Main-Thread Compute** — Saliency + BSP/quadtree scanning (`scan.worker.ts`) and hi-res PNG rendering (`export.worker.ts`) run in Web Workers with `OffscreenCanvas` and Comlink so sliders stay responsive.
@@ -27,7 +27,7 @@ Load any image, stack non-destructive generative effects (WebGL2 GLSL & Canvas 2
 
 ---
 
-## Effect Catalog (31 Live Effects)
+## Effect Catalog (43 Live Effects)
 
 ### Pixel (4)
 | # | Effect | ID | Description |
@@ -37,7 +37,7 @@ Load any image, stack non-destructive generative effects (WebGL2 GLSL & Canvas 2
 | `04` | **Dither** | `dither` | Floyd-Steinberg, Atkinson, Bayer, and 1-bit Mac bitmaps |
 | `05` | **Pixel Sort** | `pixelSort` | Luminance and hue-thresholded streak sorting |
 
-### Type (10)
+### Type (12)
 | # | Effect | ID | Description |
 | --- | --- | --- | --- |
 | `02` | **Inline Cutout** | `inlineCutout` | Saliency cutouts embedded inline inside `[]` typography slots (draggable) |
@@ -50,8 +50,10 @@ Load any image, stack non-destructive generative effects (WebGL2 GLSL & Canvas 2
 | `16D` | **Y2K Chrome** | `chromeType` | Liquid metal beveled type with horizon reflections |
 | `16E` | **3D Extrude** | `extrudeType` | Shaded directional isometric block typography |
 | `16F` | **Depth Headline** | `depthHeadline` | Subject-over-headline magazine cover composite |
+| `18B` | **Rebus** | `rebus` | Editorial typography with inline geometric SVG icon tokens |
+| `18C` | **Modular Type** | `modularType` | Metaball 5x5 and pixel-serif grid typography |
 
-### Color (6)
+### Color (8)
 | # | Effect | ID | Description |
 | --- | --- | --- | --- |
 | `06` | **RGB Split** | `rgbSplit` | Chromatic channel aberration and radial fringe |
@@ -60,8 +62,10 @@ Load any image, stack non-destructive generative effects (WebGL2 GLSL & Canvas 2
 | `08B` | **Grain & Paper** | `grain` | 35mm silver halide noise, paper fibers, and vignette |
 | `13C` | **Edge & Thermal** | `edgeThermal` | Sobel edge trace, FLIR thermal heat, and cyanotype sun-print |
 | `17A` | **Aura Gradient** | `auraGradient` | Grainy multi-orb mesh and aura gradient fields |
+| `24` | **Solar Cyanotype** | `cyanotype` | Prussian blue photograms, cotton-rag grain, chemical pooling & hand-coated borders |
+| `27` | **Gilded Nocturne** | `gildedNocturne` | Matte folk-ink gouache regions, gold-foil flow engravings, and celestial dust |
 
-### Distort (7)
+### Distort (11)
 | # | Effect | ID | Description |
 | --- | --- | --- | --- |
 | `10` | **Liquid Warp** | `displacement` | Wave, ripple, and glass refraction displacement |
@@ -71,14 +75,22 @@ Load any image, stack non-destructive generative effects (WebGL2 GLSL & Canvas 2
 | `13` | **Voronoi** | `voronoi` | Faceted cellular mosaic and Delaunay low-poly |
 | `13B` | **Kaleidoscope** | `kaleidoscope` | Polar prism symmetry, mirror tile, radial zoom, and echo |
 | `17C` | **Slit-Scan Variants** | `slitScanVariants` | Radial, diagonal, and time-offset slit smears |
+| `18A` | **Fractal Glass** | `fractalGlass` | Refractive crystal tiles, dispersion, and bevel seams |
+| `21` | **Op Art** | `opArt` | Kinetic waves, Vasarely spheres, moire rings, and optical posters |
+| `25` | **Bio Contours** | `bioContours` | Bioluminescent organic lobes, concentric isolines, and chartreuse rim glow |
+| `26` | **Microetching** | `microetching` | Anisotropic reflective neural flow-field tractography and dendritic foil |
 
-### Overlay (4)
+### Overlay (8)
 | # | Effect | ID | Description |
 | --- | --- | --- | --- |
 | `14` | **Die-Cut** | `dieCut` | Sticker contour border and shadow around subject |
 | `17B` | **Frosted Glass** | `frostedGlass` | Refractive fluted and frosted glass overlay panes |
 | `17` | **CV HUD** | `cvTelemetry` | Tracking crosshairs, bounding boxes, and data tags |
 | `18` | **Swiss Grid** | `swissGrid` | Modular Bauhaus layout guides and registration marks |
+| `19` | **Neo-Brutalism** | `brutalistPoster` | Hard-shadow zine cards, hazard tape, stamps, and raw typography |
+| `20` | **Anthropomorphic** | `anthropomorphicPoster` | Flat screenprint mascots, serpentine ribbons, and festival posters |
+| `22` | **Acid Graphics** | `acidGraphics` | Rave flyers, wireframe globes, spiky sigils, and stretched type |
+| `23` | **Constructivist** | `constructivist` | Diagonal agitprop wedges, sunburst rays, and geometric photomontage |
 
 ---
 
@@ -104,7 +116,7 @@ src/
 ├── catalog/     toolCatalog.ts, previewGenerator.ts
 ├── core/        types.ts, rng.ts, layerStack.ts, renderer.ts, maskProvider.ts,
 │                scannerAlgorithms.ts, webgl2.ts, segmentation.ts, demoImages.ts
-├── effects/     one file per effect (31 total) + index.ts registry
+├── effects/     one file per effect (43 total) + index.ts registry
 ├── workers/     scan.worker.ts, export.worker.ts
 ├── export/      png.ts, psd.ts, video.ts, batch.ts, svg.ts, exportTypes.ts
 ├── presets/     presetStore.ts (IndexedDB), urlHash.ts

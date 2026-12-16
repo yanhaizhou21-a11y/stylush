@@ -2,6 +2,12 @@
 
 **Incoming Agent Loading Rule:** When starting work in this repository, read only the top date section below first, then open only the single log file relevant to your active task. Keep each log strictly between 18 and 35 lines with zero em dashes, zero en dashes, and only session-verified facts.
 
+## 2026-12-14
+
+| File | Workstream | Ship Status | Summary |
+| :--- | :--- | :--- | :--- |
+| [01-pstack-setup.md](./2026-12-14/01-pstack-setup.md) | pstack Model Configuration | READY TO SHIP | Configured pstack-models.md on medium (high) budget with inherit for heavy roles and flash for swarm workers |
+
 ## 2026-12-11
 
 | File | Workstream | Ship Status | Summary |

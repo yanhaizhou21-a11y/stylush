@@ -39,6 +39,7 @@ docs/          ROADMAP.md
 - `bun run test:watch` — run Vitest in watch mode
 
 ## Workflow
+- Read `docs/README.md`, `docs/status.md`, and the top 5 rows of `docs/logs/README.md` before scanning the codebase; open `docs/architecture.md` when touching pipelines.
 - Commit one task per commit with message `phase1: <task>` (or current phase).
-- Run `bun run build` and `bun run test` before every commit.
+- Run `bun run build` and `bun run test` before every commit, and update `docs/status.md` and `docs/logs/README.md` when feature status changes.
 - Ask before adding any dependency not already in the approved stack.

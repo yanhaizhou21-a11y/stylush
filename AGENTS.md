@@ -3,7 +3,11 @@
 Read `CLAUDE.md` for architecture constraints and `DESIGN.md` for visual tokens.
 
 ## 1. Session Grounding (Anti-Hallucination)
-- At session start, read only the top date section of `docs/daily/README.md` and open only the single log relevant to your current task.
+- **Read first.** Before asking for project status or scanning the whole codebase, read `docs/README.md`, `docs/status.md`, and the top 5 rows of `docs/logs/README.md`. Open `docs/architecture.md`, `docs/specs/`, or `docs/adr/` only when the task touches that area.
+- **One home per fact.** Code is truth for how things work today. Keep `docs/` limited to the map, live status, active blockers, architecture overview, decisions, and short logs. Link to `CONTRIBUTING.md` and `LICENSE` instead of copying them.
+- **Update on change.** When you finish work that changes feature status, file format support, shortcuts, or a blocker, update `docs/status.md` in the same task. Keep table cells under 15 words.
+- **Honest status gates.** Never set `Code Ready` to `READY` until tests, typechecks, and any render checks pass after the final edit. Never set `Release Ready` to `READY` while packaging, docs, or breaking-change notes remain open.
+- **When to log or record an ADR.** Add one row to `docs/logs/README.md` after a milestone, multi-file change, or rendering bug fix. Add a file in `docs/adr/` only for hard-to-reverse choices such as render backend, document schema, or dependency license changes.
 - Never claim a feature, test, or build passes unless you ran the exact command in this session and observed exit code 0. Mark unrun checks `Not run`.
 - When the user invokes `/daily-docs` or closes a milestone phase, write an 18 to 35 line log in `docs/daily/YYYY-MM-DD/NN-<topic>.md` and prepend its row to `docs/daily/README.md`.
 
