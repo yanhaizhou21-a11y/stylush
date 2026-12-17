@@ -109,10 +109,12 @@ export function PhotoRowShowcase({
   const [showRawInFullscreen, setShowRawInFullscreen] = useState(false);
   const [isClosing, setIsClosing] = useState(false);
 
-  // Smooth horizontal scrub refs (no React re-renders per scroll frame)
+  // Smooth horizontal scrub refs (no React re-renders or layout thrash per frame)
   const maxTranslateRef = useRef(0);
   const currentXRef = useRef(0);
   const targetXRef = useRef(0);
+  const lastAppliedXRef = useRef(-1);
+  const cardCentersRef = useRef<number[]>([]);
 
   // FLIP geometry snapshots & fullscreen scroll-step debounce
   const rowRectsRef = useRef<Array<DOMRect | null>>([]);
@@ -170,6 +172,8 @@ export function PhotoRowShowcase({
             if (!cancelled) {
               setRenderedPlates((prev) => ({ ...prev, [plate.id]: url }));
             }
+            // Yield between renders so initial hero paint and input stay responsive
+            await new Promise((r) => window.setTimeout(r, 16));
           } catch {
             // Keep raw local nature photo if an effect fails to render in headless/fallback mode.
           }
@@ -189,7 +193,7 @@ export function PhotoRowShowcase({
     };
   }, []);
 
-  // Measure horizontal strip width and compute CodePen-style vertical pin runway height
+  // Measure horizontal strip width, cached card centers, and CodePen-style vertical pin runway
   useEffect(() => {
     const measure = () => {
       const strip = stripRef.current;
@@ -198,6 +202,10 @@ export function PhotoRowShowcase({
       const vh = window.innerHeight;
       const horizontalTravel = Math.max(0, strip.scrollWidth - vw);
       maxTranslateRef.current = horizontalTravel;
+      cardCentersRef.current = cardRefs.current.map((card) =>
+        card ? card.offsetLeft + card.offsetWidth * 0.5 : 0,
+      );
+      lastAppliedXRef.current = -1;
       // ~1.18 vertical-to-horizontal pacing ratio matches the CodePen's smooth unhurried glide
       const nextHeight = Math.round(vh + horizontalTravel * 1.18);
       setRunwayHeight(Math.max(vh, nextHeight));
@@ -222,45 +230,50 @@ export function PhotoRowShowcase({
     const tick = () => {
       const section = sectionRef.current;
       const strip = stripRef.current;
-      if (section && strip) {
+      if (section && strip && expandedIndex === null && !document.hidden) {
+        const vw = window.innerWidth;
+        const vh = window.innerHeight;
         const rect = section.getBoundingClientRect();
-        const scrollable = Math.max(1, section.offsetHeight - window.innerHeight);
-        const rawProgress = Math.max(0, Math.min(1, -rect.top / scrollable));
-        const maxX = maxTranslateRef.current;
 
-        targetXRef.current = rawProgress * maxX;
-        if (reducedMotion) {
-          currentXRef.current = targetXRef.current;
-        } else {
-          currentXRef.current += (targetXRef.current - currentXRef.current) * 0.11;
-        }
+        // Skip work when section is far outside the viewport
+        if (rect.bottom >= -vh * 0.5 && rect.top <= vh * 1.5) {
+          const scrollable = Math.max(1, section.offsetHeight - vh);
+          const rawProgress = Math.max(0, Math.min(1, -rect.top / scrollable));
+          const maxX = maxTranslateRef.current;
 
-        strip.style.transform = `translate3d(${(-currentXRef.current).toFixed(2)}px, 0, 0)`;
-
-        // Track active centered plate + subtle inner horizontal parallax
-        const centerX = window.innerWidth * 0.5;
-        let closestIdx = 0;
-        let closestDist = Infinity;
-
-        for (let i = 0; i < NATURE_PLATES.length; i++) {
-          const card = cardRefs.current[i];
-          const img = imgRefs.current[i];
-          if (!card) continue;
-          const cRect = card.getBoundingClientRect();
-          const cMid = cRect.left + cRect.width * 0.5;
-          const dist = Math.abs(cMid - centerX);
-          if (dist < closestDist) {
-            closestDist = dist;
-            closestIdx = i;
+          targetXRef.current = rawProgress * maxX;
+          if (reducedMotion) {
+            currentXRef.current = targetXRef.current;
+          } else {
+            currentXRef.current += (targetXRef.current - currentXRef.current) * 0.11;
           }
-          if (img && !reducedMotion) {
-            const norm = Math.max(-1, Math.min(1, (cMid - centerX) / Math.max(1, window.innerWidth * 0.65)));
-            img.style.transform = `translate3d(${(norm * -24).toFixed(2)}px, 0, 0) scale(1.14)`;
-          }
-        }
 
-        if (expandedIndex === null) {
-          setActiveIndex((prev) => (prev === closestIdx ? prev : closestIdx));
+          if (Math.abs(currentXRef.current - lastAppliedXRef.current) >= 0.05) {
+            lastAppliedXRef.current = currentXRef.current;
+            strip.style.transform = `translate3d(${(-currentXRef.current).toFixed(2)}px, 0, 0)`;
+
+            // Compute centered plate + inner parallax from cached offsetLeft centers (zero read-after-write thrash)
+            const centerX = vw * 0.5;
+            const centers = cardCentersRef.current;
+            let closestIdx = 0;
+            let closestDist = Infinity;
+
+            for (let i = 0; i < NATURE_PLATES.length; i++) {
+              const cMid = (centers[i] ?? 0) - currentXRef.current;
+              const dist = Math.abs(cMid - centerX);
+              if (dist < closestDist) {
+                closestDist = dist;
+                closestIdx = i;
+              }
+              const img = imgRefs.current[i];
+              if (img && !reducedMotion) {
+                const norm = Math.max(-1, Math.min(1, (cMid - centerX) / Math.max(1, vw * 0.65)));
+                img.style.transform = `translate3d(${(norm * -24).toFixed(2)}px, 0, 0) scale(1.14)`;
+              }
+            }
+
+            setActiveIndex((prev) => (prev === closestIdx ? prev : closestIdx));
+          }
         }
       }
 
@@ -282,6 +295,7 @@ export function PhotoRowShowcase({
     const fromRect = heroOriginRectRef.current;
 
     if (heroEl && fromRect) {
+      for (const anim of heroEl.getAnimations()) anim.cancel();
       const toRect = heroEl.getBoundingClientRect();
       const dx = fromRect.left - toRect.left;
       const dy = fromRect.top - toRect.top;
@@ -307,6 +321,7 @@ export function PhotoRowShowcase({
       );
 
       if (heroImg) {
+        for (const anim of heroImg.getAnimations()) anim.cancel();
         heroImg.animate(
           [{ transform: 'scale(1.12)' }, { transform: 'scale(1)' }],
           {
@@ -373,6 +388,7 @@ export function PhotoRowShowcase({
     }
 
     setIsClosing(true);
+    for (const anim of heroEl.getAnimations()) anim.cancel();
     const toRect = targetCard.getBoundingClientRect();
     const fromRect = heroEl.getBoundingClientRect();
     const dx = toRect.left - fromRect.left;
@@ -398,6 +414,7 @@ export function PhotoRowShowcase({
     dockRefs.current.forEach((dockEl, idx) => {
       const rowCard = cardRefs.current[idx];
       if (!dockEl || !rowCard) return;
+      for (const anim of dockEl.getAnimations()) anim.cancel();
       const rRect = rowCard.getBoundingClientRect();
       const dRect = dockEl.getBoundingClientRect();
       const rdx = rRect.left - dRect.left;
@@ -421,12 +438,14 @@ export function PhotoRowShowcase({
       );
     });
 
-    heroAnim.onfinish = () => {
+    const finishClose = () => {
       setIsClosing(false);
       setExpandedIndex(null);
       setUnderIndex(null);
       setShowRawInFullscreen(false);
     };
+    heroAnim.onfinish = finishClose;
+    heroAnim.oncancel = finishClose;
   }, [expandedIndex, isClosing]);
 
   const syncBackgroundRowToPlate = useCallback((idx: number) => {
@@ -758,7 +777,7 @@ export function PhotoRowShowcase({
 
           {/* Centered Title + Actions */}
           <div
-            className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center text-center px-6 transition-all duration-300"
+            className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center text-center px-6 transition-[opacity,transform] duration-300"
             style={{
               opacity: isClosing ? 0 : 1,
               transform: isClosing ? 'translate3d(0, 12px, 0)' : 'translate3d(0, 0, 0)',

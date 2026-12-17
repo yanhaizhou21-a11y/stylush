@@ -364,14 +364,14 @@ body {
   clip-path: polygon(100% 0%, 100% 0%, 100% 0%);
   visibility: hidden;
   pointer-events: none;
-  transition: clip-path 560ms var(--ease-curtain), visibility 0s linear 560ms;
+  transition: clip-path 340ms var(--ease-curtain), visibility 0s linear 340ms;
 }
 
 .diagonal-overlay.is-open {
-  clip-path: polygon(100% 0%, -140% 0%, 100% 240%);
+  clip-path: polygon(100% 0%, -180% 0%, 100% 280%);
   visibility: visible;
   pointer-events: auto;
-  transition: clip-path 820ms var(--ease-curtain), visibility 0s linear 0s;
+  transition: clip-path 420ms var(--ease-curtain), visibility 0s linear 0s;
 }
 
 ::-webkit-scrollbar {

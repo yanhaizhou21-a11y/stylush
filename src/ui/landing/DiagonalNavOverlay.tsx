@@ -142,7 +142,8 @@ export function DiagonalNavOverlay({
       role="dialog"
       aria-modal="true"
       aria-label="Site navigation"
-      aria-hidden={!open}
+      aria-hidden={!open ? 'true' : undefined}
+      inert={!open}
       className={`diagonal-overlay fixed inset-0 z-50 grid grid-rows-[auto_1fr_auto] overflow-y-auto bg-[var(--bg-panel)] text-[var(--ink-primary)] ${
         open ? 'is-open' : ''
       }`}
@@ -171,12 +172,12 @@ export function DiagonalNavOverlay({
       <div className="w-full max-w-[1220px] mx-auto px-5 sm:px-9 py-8 grid grid-cols-1 lg:grid-cols-[minmax(260px,380px)_1fr] items-center gap-10 lg:gap-20">
         {/* Left 3:4 hover preview plate */}
         <div
-          className="hidden lg:block relative w-full aspect-[3/4] max-h-[58vh] rounded-2xl overflow-hidden border border-[var(--border-strong)] bg-[var(--stage-bg)] transition-all duration-700"
+          className="hidden lg:block relative w-full aspect-[3/4] max-h-[58vh] rounded-2xl overflow-hidden border border-[var(--border-strong)] bg-[var(--stage-bg)] transition-[opacity,transform] duration-700"
           style={{
             opacity: open ? 1 : 0,
             transform: open ? 'translate3d(0, 0, 0) scale(1)' : 'translate3d(-24px, 24px, 0) scale(0.96)',
             transitionTimingFunction: 'var(--ease-expo)',
-            transitionDelay: open ? '220ms' : '0ms',
+            transitionDelay: open ? '110ms' : '0ms',
           }}
         >
           {NAV_ROUTES.map((route, idx) => {
@@ -239,8 +240,8 @@ export function DiagonalNavOverlay({
                       transform: open ? 'translate3d(0, 0, 0)' : 'translate3d(0, 112%, 0)',
                       opacity: open ? 1 : 0,
                       transition:
-                        'transform 720ms var(--ease-expo), opacity 420ms ease, color 180ms ease',
-                      transitionDelay: open ? `${220 + idx * 55}ms` : '0ms',
+                        'transform 520ms var(--ease-expo), opacity 320ms ease, color 180ms ease',
+                      transitionDelay: open ? `${110 + idx * 40}ms` : '0ms',
                     }}
                   >
                     <span

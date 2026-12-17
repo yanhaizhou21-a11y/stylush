@@ -10,12 +10,15 @@ interface LiquidGlassPillProps {
   buttonRef?: React.Ref<HTMLButtonElement>;
 }
 
+let cachedPillMapUrl: string | null = null;
+
 /**
  * Generates a convex Snell-law refraction displacement map for a pill bezel.
  * R encodes horizontal surface normal offset, G encodes vertical normal offset.
  * Center remains optically clear (128, 128); curved edges refract pixels inward.
  */
 function buildPillDisplacementDataUrl(width: number, height: number): string | null {
+  if (cachedPillMapUrl) return cachedPillMapUrl;
   if (typeof document === 'undefined') return null;
   const canvas = document.createElement('canvas');
   canvas.width = width;
@@ -78,7 +81,8 @@ function buildPillDisplacementDataUrl(width: number, height: number): string | n
 
   ctx.putImageData(img, 0, 0);
   try {
-    return canvas.toDataURL('image/png');
+    cachedPillMapUrl = canvas.toDataURL('image/png');
+    return cachedPillMapUrl;
   } catch {
     return null;
   }

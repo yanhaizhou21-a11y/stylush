@@ -231,19 +231,27 @@ export function WebGLHeroCanvas({
     programRef.current = program;
     const mesh = new Mesh(gl, { geometry, program });
 
+    let heroWidth = Math.max(1, container.clientWidth);
+    let heroHeight = Math.max(1, container.clientHeight);
+    let heroLeft = 0;
+    let heroTop = 0;
+
     const resize = () => {
-      const w = Math.max(1, container.clientWidth);
-      const h = Math.max(1, container.clientHeight);
-      renderer.setSize(w, h);
-      program.uniforms.uRes.value = [w, h];
+      const rect = container.getBoundingClientRect();
+      heroWidth = Math.max(1, container.clientWidth);
+      heroHeight = Math.max(1, container.clientHeight);
+      heroLeft = rect.left;
+      heroTop = rect.top + window.scrollY;
+      renderer.setSize(heroWidth, heroHeight);
+      program.uniforms.uRes.value = [heroWidth, heroHeight];
     };
     resize();
     window.addEventListener('resize', resize);
 
     const onPointerMove = (e: PointerEvent) => {
-      const rect = container.getBoundingClientRect();
-      const nx = (e.clientX - rect.left) / Math.max(1, rect.width);
-      const ny = 1 - (e.clientY - rect.top) / Math.max(1, rect.height);
+      if (window.scrollY > heroHeight * 1.2) return;
+      const nx = (e.clientX - heroLeft) / heroWidth;
+      const ny = 1 - (e.clientY + window.scrollY - heroTop) / heroHeight;
       const st = stateRef.current;
       st.velX += (nx - st.targetMouseX) * 1.4;
       st.velY += (ny - st.targetMouseY) * 1.4;
@@ -258,26 +266,30 @@ export function WebGLHeroCanvas({
     const loop = (now: number) => {
       const dt = Math.min(0.05, (now - lastTime) / 1000);
       lastTime = now;
-      const st = stateRef.current;
 
-      if (st.progress < 1) {
-        st.progress = Math.min(1, st.progress + dt * 1.45);
+      // Pause GPU shader work while tab is hidden or hero is scrolled completely offscreen
+      if (!document.hidden && window.scrollY <= heroHeight * 1.2) {
+        const st = stateRef.current;
+
+        if (st.progress < 1) {
+          st.progress = Math.min(1, st.progress + dt * 1.45);
+        }
+
+        st.mouseX += (st.targetMouseX - st.mouseX) * 0.1;
+        st.mouseY += (st.targetMouseY - st.mouseY) * 0.1;
+        st.velX *= 0.88;
+        st.velY *= 0.88;
+        st.smoothScrollVel += (scrollVelocityRef.current - st.smoothScrollVel) * 0.12;
+
+        const eased = 1 - Math.pow(1 - st.progress, 3);
+        program.uniforms.uProgress.value = eased;
+        program.uniforms.uTime.value = now * 0.001;
+        program.uniforms.uMouse.value = [st.mouseX, st.mouseY];
+        program.uniforms.uMouseVel.value = [st.velX, st.velY];
+        program.uniforms.uScrollVel.value = st.smoothScrollVel;
+
+        renderer.render({ scene: mesh });
       }
-
-      st.mouseX += (st.targetMouseX - st.mouseX) * 0.1;
-      st.mouseY += (st.targetMouseY - st.mouseY) * 0.1;
-      st.velX *= 0.88;
-      st.velY *= 0.88;
-      st.smoothScrollVel += (scrollVelocityRef.current - st.smoothScrollVel) * 0.12;
-
-      const eased = 1 - Math.pow(1 - st.progress, 3);
-      program.uniforms.uProgress.value = eased;
-      program.uniforms.uTime.value = now * 0.001;
-      program.uniforms.uMouse.value = [st.mouseX, st.mouseY];
-      program.uniforms.uMouseVel.value = [st.velX, st.velY];
-      program.uniforms.uScrollVel.value = st.smoothScrollVel;
-
-      renderer.render({ scene: mesh });
       rafId = requestAnimationFrame(loop);
     };
 

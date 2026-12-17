@@ -71,6 +71,7 @@ export function TemplatesPanel() {
             >
               <button
                 type="button"
+                aria-pressed={active}
                 onClick={() => setActiveOverlayId(tpl.id)}
                 className="flex-1 text-left min-w-0 cursor-pointer flex items-baseline gap-2.5"
               >
