@@ -2,6 +2,18 @@
 
 **Incoming Agent Loading Rule:** When starting work in this repository, read only the top date section below first, then open only the single log file relevant to your active task. Keep each log strictly between 18 and 35 lines with zero em dashes, zero en dashes, and only session-verified facts.
 
+## 2026-12-17
+
+| File | Workstream | Ship Status | Summary |
+| :--- | :--- | :--- | :--- |
+| [01-awwwards-landing-and-pro-templates.md](./2026-12-17/01-awwwards-landing-and-pro-templates.md) | Landing v3, Pro Print Templates, and Day 4 QA | READY TO SHIP | Removed 8 dead components, landed Manrope + Geist Mono + WebGL hero + Liquid Glass + fullscreen photo row + 5 print templates, fixed motion layout thrash and nav sweep, passed 236 tests, 10/10 BFS, build, and 4-viewport 3-theme browser QA |
+
+## 2026-12-16
+
+| File | Workstream | Ship Status | Summary |
+| :--- | :--- | :--- | :--- |
+| [01-docs-and-landing-v2.md](./2026-12-16/01-docs-and-landing-v2.md) | Docs Overhaul, Presets, and Landing v2 | READY TO SHIP | Added lean 4-file docs, ADRs, CONTRIBUTING, full skill presets, Instrument Serif, and DESIGN.md v2 landing page (233 tests, build, 3-theme QA pass) |
+
 ## 2026-12-14
 
 | File | Workstream | Ship Status | Summary |

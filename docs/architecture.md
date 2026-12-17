@@ -3,7 +3,7 @@
 ## Stack and entry points
 - Language and framework: TypeScript 7 (strict, zero `any`), React 19, Vite 8, Tailwind CSS v4, Bun 1.4.4, Zustand 5, Radix UI, Comlink, `idb-keyval`, `ag-psd`, `vite-plugin-pwa`
 - Render backend: WebGL2 GLSL (raw WebGL2 / OGL) and Canvas 2D (`OffscreenCanvas` layer compositor, 2x supersampled Euclidean SDF in `src/core/typeSdf.ts`)
-- Main entry points: `index.html`, `src/main.tsx`, `src/App.tsx`, `src/ui/IndexView.tsx`, `src/ui/StudioView.tsx`
+- Main entry points: `index.html`, `src/main.tsx`, `src/App.tsx`, `src/ui/IndexView.tsx` (`src/ui/landing/*`), `src/ui/StudioView.tsx`
 
 ## Core pipelines
 - **Render loop.** `renderLayerStack` in `src/core/renderer.ts` composites visible layers onto an `OffscreenCanvas` using deterministic Mulberry32 PRNG (`src/core/rng.ts`) and per-layer blend modes (`normal`, `multiply`, `screen`, `overlay`). Heavy scans (saliency, quadtree/BSP cells, structure tensor) run off-main-thread in `src/workers/scan.worker.ts` via `MaskProvider` (`src/core/maskProvider.ts`).

@@ -16,7 +16,7 @@
 - **Off-main-thread compute**: heavy work (scan, quadtree, segmentation, export) runs in Web Worker + `OffscreenCanvas` via Comlink so the UI never freezes.
 - **Rendering**: new pixel effects use WebGL2 GLSL (via OGL or raw WebGL2). Canvas 2D is only for the two ported legacy effects (`fragmentSlit`, `inlineCutout`).
 - **TypeScript strict**: strict mode enabled, no `any`.
-- **Self-hosted assets**: fonts via Fontsource (`@fontsource/inter`, `@fontsource/jetbrains-mono`), Tailwind CSS v4 via `@tailwindcss/vite` build plugin (never CDN).
+- **Self-hosted assets**: self-hosted fonts in `public/font/` (`Manrope`, `Geist Mono`, `Clash Grotesk`, `Switzer`, `IBM Plex Mono`) and Fontsource (`@fontsource/inter`, `@fontsource/jetbrains-mono`), Tailwind CSS v4 via `@tailwindcss/vite` build plugin (never CDN).
 - **Storage**: images are never saved to `localStorage`. IndexedDB (`idb-keyval`) is used for presets only.
 - **Reference files**: `reference/` is strictly read-only. Never edit or rename files in `reference/`.
 

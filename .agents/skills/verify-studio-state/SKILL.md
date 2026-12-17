@@ -17,7 +17,7 @@ This skill verifies the state-machine and layer-stack invariants of Stylush's Zu
 - **Covered files:**
   - `src/state/studioStore.ts` (`openToolInStudio`, `openBlankStudio`, `addLayer`, `removeLayer`, `moveLayer`, `toggleLayerVisibility`, `setLayerOpacity`, `setLayerSeed`, `updateLayerParams`, `setLayerMask`, `undo`, `redo`)
   - `src/core/layerStack.ts` (`createLayer`, `cloneLayers`, `reorderLayers`)
-- **Sync commit:** `0f14370`
+- **Sync commit:** `526ef89`
 
 Only advance the sync commit above after running the verifier and confirming it accurately reflects the modified code at the new commit.
 
@@ -33,6 +33,7 @@ Only advance the sync commit above after running the verifier and confirming it 
 | `HistorySnapshotIsolation` | Editing current layer params or opacity without recording history never mutates snapshots stored in `past` or `future`. | Undo/redo silently shows edited values instead of historical states. |
 | `ReorderPermutation` | `reorderLayers(layers, from, to)` preserves exact layer count and multiset of IDs for all valid and out-of-bounds indices. | Layers silently vanish or duplicate during drag/button reordering. |
 | `NoOrphanMasks` | Every key in `masksByLayerId` belongs to a layer currently in `layers`. | Stale worker scan masks leak memory or attach to stale IDs after layer deletion. |
+| `TemplateUndoAndBounds` | Overlay template settings clamp within safe bounds and round-trip cleanly across `undo()` and `redo()`. | Invalid template layout settings break canvas rendering or fail to revert on undo. |
 
 ## Bounds and Scope
 
