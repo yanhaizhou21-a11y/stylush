@@ -7,8 +7,11 @@ import {
 } from '../core/brandKit';
 import {
   DEFAULT_OVERLAY_COPY,
+  DEFAULT_OVERLAY_SETTINGS,
+  sanitizeOverlaySettings,
   type OverlayCopyState,
   type OverlayTemplateId,
+  type OverlayTemplateSettings,
 } from '../core/overlayTemplates';
 import {
   DEFAULT_CANVAS_BACKGROUND,
@@ -38,6 +41,45 @@ export interface ToastMessage {
   message: string;
 }
 
+export interface OverlayHistorySlice {
+  activeOverlayId: OverlayTemplateId;
+  overlayVisible: boolean;
+  overlayCopy: OverlayCopyState;
+  overlaySettings: OverlayTemplateSettings;
+}
+
+export interface StudioHistorySnapshot {
+  layers: Layer[];
+  overlay: OverlayHistorySlice;
+}
+
+function cloneOverlaySlice(state: {
+  activeOverlayId: OverlayTemplateId;
+  overlayVisible: boolean;
+  overlayCopy: OverlayCopyState;
+  overlaySettings: OverlayTemplateSettings;
+}): OverlayHistorySlice {
+  return {
+    activeOverlayId: state.activeOverlayId,
+    overlayVisible: state.overlayVisible,
+    overlayCopy: { ...state.overlayCopy },
+    overlaySettings: { ...state.overlaySettings },
+  };
+}
+
+function captureHistory(state: {
+  layers: Layer[];
+  activeOverlayId: OverlayTemplateId;
+  overlayVisible: boolean;
+  overlayCopy: OverlayCopyState;
+  overlaySettings: OverlayTemplateSettings;
+}): StudioHistorySnapshot {
+  return {
+    layers: cloneLayers(state.layers),
+    overlay: cloneOverlaySlice(state),
+  };
+}
+
 export interface StudioState {
   view: AppView;
   theme: StudioTheme;
@@ -59,8 +101,8 @@ export interface StudioState {
   renderTimeMs: number;
   toast: ToastMessage | null;
 
-  past: Layer[][];
-  future: Layer[][];
+  past: StudioHistorySnapshot[];
+  future: StudioHistorySnapshot[];
 
   leftRailTab: LeftRailTab;
   leftPanelOpen: boolean;
@@ -70,6 +112,7 @@ export interface StudioState {
   allCardsOpen: boolean;
   favoriteTemplates: OverlayTemplateId[];
   overlayCopy: OverlayCopyState;
+  overlaySettings: OverlayTemplateSettings;
   brandKit: BrandKit;
   savedBrandKits: BrandKit[];
 
@@ -82,7 +125,9 @@ export interface StudioState {
   setOverlayVisible: (visible: boolean) => void;
   setAllCardsOpen: (open: boolean) => void;
   toggleFavoriteTemplate: (id: OverlayTemplateId) => void;
-  updateOverlayCopy: (patch: Partial<OverlayCopyState>) => void;
+  updateOverlayCopy: (patch: Partial<OverlayCopyState>, recordHistory?: boolean) => void;
+  updateOverlaySettings: (patch: Partial<OverlayTemplateSettings>, recordHistory?: boolean) => void;
+  resetOverlayTemplate: () => void;
   updateBrandKit: (patch: Partial<BrandKit>) => void;
   setSavedBrandKits: (kits: BrandKit[]) => void;
   applyBrandKitToActive: () => void;
@@ -158,8 +203,9 @@ export const useStudioStore = create<StudioState>((set, get) => ({
   activeOverlayId: 'off',
   overlayVisible: true,
   allCardsOpen: false,
-  favoriteTemplates: ['brand-guidelines', 'poster-trio'],
+  favoriteTemplates: ['swiss-poster', 'brand-specimen'],
   overlayCopy: { ...DEFAULT_OVERLAY_COPY },
+  overlaySettings: { ...DEFAULT_OVERLAY_SETTINGS },
   brandKit: structuredClone(DEFAULT_BRAND_KIT),
   savedBrandKits: [],
 
@@ -187,15 +233,26 @@ export const useStudioStore = create<StudioState>((set, get) => ({
   },
 
   setActiveOverlayId(id) {
+    const state = get();
+    if (state.activeOverlayId === id) {
+      set({ overlayVisible: id !== 'off', allCardsOpen: false });
+      return;
+    }
+    const past = [...state.past, captureHistory(state)].slice(-MAX_HISTORY);
     set({
       activeOverlayId: id,
       overlayVisible: id !== 'off',
       allCardsOpen: false,
+      past,
+      future: [],
     });
   },
 
   setOverlayVisible(visible) {
-    set({ overlayVisible: visible });
+    const state = get();
+    if (state.overlayVisible === visible) return;
+    const past = [...state.past, captureHistory(state)].slice(-MAX_HISTORY);
+    set({ overlayVisible: visible, past, future: [] });
   },
 
   setAllCardsOpen(open) {
@@ -213,10 +270,39 @@ export const useStudioStore = create<StudioState>((set, get) => ({
     });
   },
 
-  updateOverlayCopy(patch) {
-    set((state) => ({
+  updateOverlayCopy(patch, recordHistory = false) {
+    const state = get();
+    const past = recordHistory
+      ? [...state.past, captureHistory(state)].slice(-MAX_HISTORY)
+      : state.past;
+    set({
       overlayCopy: { ...state.overlayCopy, ...patch },
-    }));
+      past,
+      future: recordHistory ? [] : state.future,
+    });
+  },
+
+  updateOverlaySettings(patch, recordHistory = true) {
+    const state = get();
+    const past = recordHistory
+      ? [...state.past, captureHistory(state)].slice(-MAX_HISTORY)
+      : state.past;
+    set({
+      overlaySettings: sanitizeOverlaySettings(state.overlaySettings, patch),
+      past,
+      future: recordHistory ? [] : state.future,
+    });
+  },
+
+  resetOverlayTemplate() {
+    const state = get();
+    const past = [...state.past, captureHistory(state)].slice(-MAX_HISTORY);
+    set({
+      overlayCopy: { ...DEFAULT_OVERLAY_COPY },
+      overlaySettings: { ...DEFAULT_OVERLAY_SETTINGS },
+      past,
+      future: [],
+    });
   },
 
   updateBrandKit(patch) {
@@ -246,7 +332,7 @@ export const useStudioStore = create<StudioState>((set, get) => ({
       state.layers.find((l) => l.id === state.selectedLayerId) ?? state.layers[0];
 
     if (activeLayer) {
-      const past = [...state.past, cloneLayers(state.layers)].slice(-MAX_HISTORY);
+      const past = [...state.past, captureHistory(state)].slice(-MAX_HISTORY);
       const paramPatch = buildBrandKitLayerPatch(kit, activeLayer.params);
       set({
         canvasBackground: {
@@ -297,7 +383,7 @@ export const useStudioStore = create<StudioState>((set, get) => ({
     if (!activeLayer) return;
     const effect = getEffectById(activeLayer.effectId);
     if (!effect) return;
-    const past = [...state.past, cloneLayers(state.layers)].slice(-MAX_HISTORY);
+    const past = [...state.past, captureHistory(state)].slice(-MAX_HISTORY);
     set({
       layers: state.layers.map((l) =>
         l.id === activeLayer.id
@@ -320,7 +406,7 @@ export const useStudioStore = create<StudioState>((set, get) => ({
       return;
     }
     const nextLayer = createLayer(effectId);
-    const past = [...state.past, cloneLayers(state.layers)].slice(-MAX_HISTORY);
+    const past = [...state.past, captureHistory(state)].slice(-MAX_HISTORY);
     set({
       view: 'studio',
       layers: [nextLayer],
@@ -387,12 +473,15 @@ export const useStudioStore = create<StudioState>((set, get) => ({
   },
 
   setLayerMask(layerId, mask) {
-    set((state) => ({
-      masksByLayerId: {
-        ...state.masksByLayerId,
-        [layerId]: mask,
-      },
-    }));
+    set((state) => {
+      if (!state.layers.some((l) => l.id === layerId)) return state;
+      return {
+        masksByLayerId: {
+          ...state.masksByLayerId,
+          [layerId]: mask,
+        },
+      };
+    });
   },
 
   setScanning(scanning) {
@@ -422,7 +511,7 @@ export const useStudioStore = create<StudioState>((set, get) => ({
   addLayer(effectId) {
     const state = get();
     const newLayer = createLayer(effectId);
-    const past = [...state.past, cloneLayers(state.layers)].slice(-MAX_HISTORY);
+    const past = [...state.past, captureHistory(state)].slice(-MAX_HISTORY);
     set({
       layers: [...state.layers, newLayer],
       selectedLayerId: newLayer.id,
@@ -437,7 +526,7 @@ export const useStudioStore = create<StudioState>((set, get) => ({
       state.showToast('At least one layer must remain in the stack.');
       return;
     }
-    const past = [...state.past, cloneLayers(state.layers)].slice(-MAX_HISTORY);
+    const past = [...state.past, captureHistory(state)].slice(-MAX_HISTORY);
     const nextLayers = state.layers.filter((l) => l.id !== layerId);
     const nextSelected =
       state.selectedLayerId === layerId
@@ -458,13 +547,13 @@ export const useStudioStore = create<StudioState>((set, get) => ({
   moveLayer(fromIndex, toIndex) {
     const state = get();
     const nextLayers = reorderLayers(state.layers, fromIndex, toIndex);
-    const past = [...state.past, cloneLayers(state.layers)].slice(-MAX_HISTORY);
+    const past = [...state.past, captureHistory(state)].slice(-MAX_HISTORY);
     set({ layers: nextLayers, past, future: [] });
   },
 
   toggleLayerVisibility(layerId) {
     const state = get();
-    const past = [...state.past, cloneLayers(state.layers)].slice(-MAX_HISTORY);
+    const past = [...state.past, captureHistory(state)].slice(-MAX_HISTORY);
     set({
       layers: state.layers.map((l) =>
         l.id === layerId ? { ...l, visible: !l.visible } : l,
@@ -478,7 +567,7 @@ export const useStudioStore = create<StudioState>((set, get) => ({
     const state = get();
     const clamped = Math.max(0, Math.min(1, opacity));
     const past = recordHistory
-      ? [...state.past, cloneLayers(state.layers)].slice(-MAX_HISTORY)
+      ? [...state.past, captureHistory(state)].slice(-MAX_HISTORY)
       : state.past;
     set({
       layers: state.layers.map((l) =>
@@ -491,7 +580,7 @@ export const useStudioStore = create<StudioState>((set, get) => ({
 
   setLayerBlendMode(layerId, blendMode) {
     const state = get();
-    const past = [...state.past, cloneLayers(state.layers)].slice(-MAX_HISTORY);
+    const past = [...state.past, captureHistory(state)].slice(-MAX_HISTORY);
     set({
       layers: state.layers.map((l) =>
         l.id === layerId ? { ...l, blendMode } : l,
@@ -503,7 +592,7 @@ export const useStudioStore = create<StudioState>((set, get) => ({
 
   setLayerScope(layerId, scope) {
     const state = get();
-    const past = [...state.past, cloneLayers(state.layers)].slice(-MAX_HISTORY);
+    const past = [...state.past, captureHistory(state)].slice(-MAX_HISTORY);
     set({
       layers: state.layers.map((l) =>
         l.id === layerId ? { ...l, scope } : l,
@@ -515,7 +604,7 @@ export const useStudioStore = create<StudioState>((set, get) => ({
 
   setLayerSeed(layerId, seed) {
     const state = get();
-    const past = [...state.past, cloneLayers(state.layers)].slice(-MAX_HISTORY);
+    const past = [...state.past, captureHistory(state)].slice(-MAX_HISTORY);
     set({
       layers: state.layers.map((l) =>
         l.id === layerId ? { ...l, seed } : l,
@@ -528,7 +617,7 @@ export const useStudioStore = create<StudioState>((set, get) => ({
   updateLayerParams(layerId, patch, recordHistory = false) {
     const state = get();
     const past = recordHistory
-      ? [...state.past, cloneLayers(state.layers)].slice(-MAX_HISTORY)
+      ? [...state.past, captureHistory(state)].slice(-MAX_HISTORY)
       : state.past;
     set({
       layers: state.layers.map((l) =>
@@ -547,7 +636,7 @@ export const useStudioStore = create<StudioState>((set, get) => ({
     const preset = effect?.presets?.find((p) => p.id === presetId);
     if (!preset) return;
 
-    const past = [...state.past, cloneLayers(state.layers)].slice(-MAX_HISTORY);
+    const past = [...state.past, captureHistory(state)].slice(-MAX_HISTORY);
     set({
       layers: state.layers.map((l) =>
         l.id === layerId ? { ...l, params: { ...l.params, ...preset.params } } : l,
@@ -560,7 +649,7 @@ export const useStudioStore = create<StudioState>((set, get) => ({
   replaceLayers(layers, recordHistory = true) {
     const state = get();
     const past = recordHistory
-      ? [...state.past, cloneLayers(state.layers)].slice(-MAX_HISTORY)
+      ? [...state.past, captureHistory(state)].slice(-MAX_HISTORY)
       : state.past;
     set({
       layers: cloneLayers(layers),
@@ -573,7 +662,7 @@ export const useStudioStore = create<StudioState>((set, get) => ({
 
   commitHistorySnapshot() {
     const state = get();
-    const past = [...state.past, cloneLayers(state.layers)].slice(-MAX_HISTORY);
+    const past = [...state.past, captureHistory(state)].slice(-MAX_HISTORY);
     set({ past, future: [] });
   },
 
@@ -582,13 +671,25 @@ export const useStudioStore = create<StudioState>((set, get) => ({
     if (state.past.length === 0) return;
     const previous = state.past[state.past.length - 1];
     const nextPast = state.past.slice(0, -1);
-    const nextFuture = [cloneLayers(state.layers), ...state.future].slice(0, MAX_HISTORY);
+    const nextFuture = [captureHistory(state), ...state.future].slice(0, MAX_HISTORY);
+    const prevLayers = cloneLayers(previous.layers);
+    const nextMasks: Record<string, Mask | null> = {};
+    for (const layer of prevLayers) {
+      if (layer.id in state.masksByLayerId) {
+        nextMasks[layer.id] = state.masksByLayerId[layer.id];
+      }
+    }
     set({
-      layers: previous,
+      layers: prevLayers,
       selectedLayerId:
-        previous.some((l) => l.id === state.selectedLayerId)
+        prevLayers.some((l) => l.id === state.selectedLayerId)
           ? state.selectedLayerId
-          : previous[0]?.id ?? null,
+          : prevLayers[0]?.id ?? null,
+      masksByLayerId: nextMasks,
+      activeOverlayId: previous.overlay.activeOverlayId,
+      overlayVisible: previous.overlay.overlayVisible,
+      overlayCopy: { ...previous.overlay.overlayCopy },
+      overlaySettings: { ...previous.overlay.overlaySettings },
       past: nextPast,
       future: nextFuture,
     });
@@ -599,13 +700,25 @@ export const useStudioStore = create<StudioState>((set, get) => ({
     if (state.future.length === 0) return;
     const next = state.future[0];
     const nextFuture = state.future.slice(1);
-    const nextPast = [...state.past, cloneLayers(state.layers)].slice(-MAX_HISTORY);
+    const nextPast = [...state.past, captureHistory(state)].slice(-MAX_HISTORY);
+    const nextLayers = cloneLayers(next.layers);
+    const nextMasks: Record<string, Mask | null> = {};
+    for (const layer of nextLayers) {
+      if (layer.id in state.masksByLayerId) {
+        nextMasks[layer.id] = state.masksByLayerId[layer.id];
+      }
+    }
     set({
-      layers: next,
+      layers: nextLayers,
       selectedLayerId:
-        next.some((l) => l.id === state.selectedLayerId)
+        nextLayers.some((l) => l.id === state.selectedLayerId)
           ? state.selectedLayerId
-          : next[0]?.id ?? null,
+          : nextLayers[0]?.id ?? null,
+      masksByLayerId: nextMasks,
+      activeOverlayId: next.overlay.activeOverlayId,
+      overlayVisible: next.overlay.overlayVisible,
+      overlayCopy: { ...next.overlay.overlayCopy },
+      overlaySettings: { ...next.overlay.overlaySettings },
       past: nextPast,
       future: nextFuture,
     });

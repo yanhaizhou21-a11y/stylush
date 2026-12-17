@@ -1,4 +1,13 @@
 import { writePsd, type BlendMode as PsdBlendMode, type Layer as PsdLayer } from 'ag-psd';
+import type { BrandKit } from '../core/brandKit';
+import {
+  OVERLAY_TEMPLATE_CATALOG,
+  type OverlayCopyState,
+  type OverlayTemplateId,
+  type OverlayTemplateSettings,
+  renderOverlayTemplate,
+} from '../core/overlayTemplates';
+import { renderLayerStack } from '../core/renderer';
 import { createRNG } from '../core/rng';
 import type { BlendMode, Layer, Mask } from '../core/types';
 import { getEffectById } from '../effects';
@@ -15,6 +24,12 @@ export interface ExportPsdOptions {
   width: number;
   height: number;
   filename?: string;
+  overlay?: {
+    templateId: OverlayTemplateId;
+    copy: OverlayCopyState;
+    brandKit: BrandKit;
+    settings?: OverlayTemplateSettings;
+  } | null;
 }
 
 export interface PsdLayerMaskInput {
@@ -148,6 +163,7 @@ export async function buildLayeredPsdBuffer({
   masksByLayerId,
   width,
   height,
+  overlay,
 }: ExportPsdOptions): Promise<ArrayBuffer> {
   const psdLayers: PsdLayerInput[] = [];
 
@@ -275,6 +291,36 @@ export async function buildLayeredPsdBuffer({
         imageData: cutoutCtx.getImageData(0, 0, width, height),
         opacity: 1,
         hidden: true,
+        blendMode: 'normal',
+      });
+    }
+  }
+
+  // 4. Optional Print / Editorial Template overlay as its own toggleable top PSD layer
+  if (overlay && overlay.templateId !== 'off') {
+    const artCanvas = new OffscreenCanvas(width, height);
+    await renderLayerStack({
+      source: masterSource,
+      layers,
+      masksByLayerId,
+      out: artCanvas,
+    });
+    const tplCanvas = new OffscreenCanvas(width, height);
+    const tplCtx = tplCanvas.getContext('2d');
+    if (tplCtx) {
+      renderOverlayTemplate(tplCtx, width, height, {
+        templateId: overlay.templateId,
+        copy: overlay.copy,
+        brandKit: overlay.brandKit,
+        artwork: artCanvas,
+        settings: overlay.settings,
+      });
+      const meta = OVERLAY_TEMPLATE_CATALOG.find((t) => t.id === overlay.templateId);
+      psdLayers.push({
+        name: `Template: ${meta?.label ?? overlay.templateId}`,
+        imageData: tplCtx.getImageData(0, 0, width, height),
+        opacity: 1,
+        hidden: false,
         blendMode: 'normal',
       });
     }

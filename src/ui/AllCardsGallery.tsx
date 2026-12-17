@@ -27,6 +27,7 @@ function CardThumbnail({
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const overlayCopy = useStudioStore((s) => s.overlayCopy);
+  const overlaySettings = useStudioStore((s) => s.overlaySettings);
   const brandKit = useStudioStore((s) => s.brandKit);
 
   useEffect(() => {
@@ -48,9 +49,10 @@ function CardThumbnail({
         copy: overlayCopy,
         brandKit,
         artwork,
+        settings: overlaySettings,
       });
     }
-  }, [artwork, templateId, overlayCopy, brandKit]);
+  }, [artwork, templateId, overlayCopy, overlaySettings, brandKit]);
 
   return (
     <button

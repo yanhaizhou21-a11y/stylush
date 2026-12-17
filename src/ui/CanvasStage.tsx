@@ -57,6 +57,7 @@ export function CanvasStage({ onUploadFile }: CanvasStageProps) {
   const overlayVisible = useStudioStore((s) => s.overlayVisible);
   const allCardsOpen = useStudioStore((s) => s.allCardsOpen);
   const overlayCopy = useStudioStore((s) => s.overlayCopy);
+  const overlaySettings = useStudioStore((s) => s.overlaySettings);
   const brandKit = useStudioStore((s) => s.brandKit);
 
   const setRenderTimeMs = useStudioStore((s) => s.setRenderTimeMs);
@@ -144,6 +145,7 @@ export function CanvasStage({ onUploadFile }: CanvasStageProps) {
                 copy: overlayCopy,
                 brandKit,
                 artwork: offscreenRef.current,
+                settings: overlaySettings,
               });
             }
 
@@ -184,6 +186,7 @@ export function CanvasStage({ onUploadFile }: CanvasStageProps) {
     activeOverlayId,
     overlayVisible,
     overlayCopy,
+    overlaySettings,
     brandKit,
     setRenderTimeMs,
   ]);

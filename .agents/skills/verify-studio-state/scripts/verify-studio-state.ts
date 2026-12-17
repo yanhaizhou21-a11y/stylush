@@ -1,9 +1,19 @@
 import { DEFAULT_CANVAS_BACKGROUND } from '../../../../src/core/blankCanvas';
 import { DEFAULT_BRAND_KIT } from '../../../../src/core/brandKit';
 import { cloneLayers, createLayer, reorderLayers } from '../../../../src/core/layerStack';
-import { DEFAULT_OVERLAY_COPY } from '../../../../src/core/overlayTemplates';
+import {
+  DEFAULT_OVERLAY_COPY,
+  DEFAULT_OVERLAY_SETTINGS,
+  type OverlayCopyState,
+  type OverlayTemplateId,
+  type OverlayTemplateSettings,
+} from '../../../../src/core/overlayTemplates';
 import type { Layer, Mask } from '../../../../src/core/types';
-import { useStudioStore, type StudioState } from '../../../../src/state/studioStore';
+import {
+  useStudioStore,
+  type StudioHistorySnapshot,
+  type StudioState,
+} from '../../../../src/state/studioStore';
 
 interface CheckResult {
   name: string;
@@ -34,9 +44,25 @@ interface StoreSnapshot {
   layers: Layer[];
   selectedLayerId: string | null;
   masksByLayerId: Record<string, Mask | null>;
-  past: Layer[][];
-  future: Layer[][];
+  activeOverlayId: OverlayTemplateId;
+  overlayVisible: boolean;
+  overlayCopy: OverlayCopyState;
+  overlaySettings: OverlayTemplateSettings;
+  past: StudioHistorySnapshot[];
+  future: StudioHistorySnapshot[];
   toast: StudioState['toast'];
+}
+
+function cloneHistoryEntry(entry: StudioHistorySnapshot): StudioHistorySnapshot {
+  return {
+    layers: cloneLayers(entry.layers),
+    overlay: {
+      activeOverlayId: entry.overlay.activeOverlayId,
+      overlayVisible: entry.overlay.overlayVisible,
+      overlayCopy: { ...entry.overlay.overlayCopy },
+      overlaySettings: { ...entry.overlay.overlaySettings },
+    },
+  };
 }
 
 function resetStoreToInitial(): void {
@@ -65,8 +91,9 @@ function resetStoreToInitial(): void {
     activeOverlayId: 'off',
     overlayVisible: true,
     allCardsOpen: false,
-    favoriteTemplates: ['brand-guidelines', 'poster-trio'],
+    favoriteTemplates: ['swiss-poster', 'brand-specimen'],
     overlayCopy: { ...DEFAULT_OVERLAY_COPY },
+    overlaySettings: { ...DEFAULT_OVERLAY_SETTINGS },
     brandKit: structuredClone(DEFAULT_BRAND_KIT),
     savedBrandKits: [],
   });
@@ -82,8 +109,12 @@ function takeSnapshot(): StoreSnapshot {
     layers: cloneLayers(s.layers),
     selectedLayerId: s.selectedLayerId,
     masksByLayerId: { ...s.masksByLayerId },
-    past: s.past.map((entry) => cloneLayers(entry)),
-    future: s.future.map((entry) => cloneLayers(entry)),
+    activeOverlayId: s.activeOverlayId,
+    overlayVisible: s.overlayVisible,
+    overlayCopy: { ...s.overlayCopy },
+    overlaySettings: { ...s.overlaySettings },
+    past: s.past.map(cloneHistoryEntry),
+    future: s.future.map(cloneHistoryEntry),
     toast: s.toast ? { ...s.toast } : null,
   };
 }
@@ -97,8 +128,12 @@ function restoreSnapshot(snap: StoreSnapshot): void {
     layers: cloneLayers(snap.layers),
     selectedLayerId: snap.selectedLayerId,
     masksByLayerId: { ...snap.masksByLayerId },
-    past: snap.past.map((entry) => cloneLayers(entry)),
-    future: snap.future.map((entry) => cloneLayers(entry)),
+    activeOverlayId: snap.activeOverlayId,
+    overlayVisible: snap.overlayVisible,
+    overlayCopy: { ...snap.overlayCopy },
+    overlaySettings: { ...snap.overlaySettings },
+    past: snap.past.map(cloneHistoryEntry),
+    future: snap.future.map(cloneHistoryEntry),
     toast: snap.toast ? { ...snap.toast } : null,
   });
 }
@@ -123,8 +158,14 @@ function canonicalLayer(layer: Layer, idMap: Map<string, string>): unknown {
 function canonicalStateKey(snap: StoreSnapshot): string {
   const idMap = new Map<string, string>();
   const layers = snap.layers.map((l) => canonicalLayer(l, idMap));
-  const past = snap.past.map((stack) => stack.map((l) => canonicalLayer(l, idMap)));
-  const future = snap.future.map((stack) => stack.map((l) => canonicalLayer(l, idMap)));
+  const past = snap.past.map((entry) => ({
+    layers: entry.layers.map((l) => canonicalLayer(l, idMap)),
+    overlayId: entry.overlay.activeOverlayId,
+  }));
+  const future = snap.future.map((entry) => ({
+    layers: entry.layers.map((l) => canonicalLayer(l, idMap)),
+    overlayId: entry.overlay.activeOverlayId,
+  }));
   const selected = snap.selectedLayerId ? idMap.get(snap.selectedLayerId) ?? snap.selectedLayerId : null;
   return JSON.stringify({
     view: snap.view,
@@ -437,6 +478,49 @@ function checkNoOrphanMasksRace(): CheckResult {
   };
 }
 
+function checkTemplateUndoAndBounds(): CheckResult {
+  resetStoreToInitial();
+  const s0 = useStudioStore.getState();
+  s0.setActiveOverlayId('swiss-poster');
+  useStudioStore.getState().updateOverlaySettings({
+    aspect: '3:4',
+    marginScale: 50,
+    typeScale: -9,
+    scrimStrength: Number.NaN,
+  });
+  const afterClamp = useStudioStore.getState().overlaySettings;
+  if (
+    afterClamp.marginScale !== 1.6 ||
+    afterClamp.typeScale !== 0.7 ||
+    afterClamp.scrimStrength !== DEFAULT_OVERLAY_SETTINGS.scrimStrength
+  ) {
+    return {
+      name: 'TemplateUndoAndBounds',
+      passed: false,
+      details: `Overlay settings clamping failed: ${JSON.stringify(afterClamp)}`,
+    };
+  }
+  useStudioStore.getState().undo();
+  useStudioStore.getState().redo();
+  const afterRoundTrip = useStudioStore.getState();
+  if (
+    afterRoundTrip.activeOverlayId !== 'swiss-poster' ||
+    afterRoundTrip.overlaySettings.aspect !== '3:4' ||
+    afterRoundTrip.overlaySettings.marginScale !== 1.6
+  ) {
+    return {
+      name: 'TemplateUndoAndBounds',
+      passed: false,
+      details: 'Template undo/redo round-trip lost overlay state',
+    };
+  }
+  return {
+    name: 'TemplateUndoAndBounds',
+    passed: true,
+    details: 'Overlay settings clamping and template undo/redo round-trip verified',
+  };
+}
+
 function main(): void {
   const bfs = runBfsModelCheck();
   const coreNames = [
@@ -463,6 +547,7 @@ function main(): void {
   results.push(checkReorderPermutation());
   results.push(checkHistoryCapStress());
   results.push(checkNoOrphanMasksRace());
+  results.push(checkTemplateUndoAndBounds());
 
   console.log(
     `verify-studio-state: explored ${bfs.statesExplored} canonical states, ${bfs.transitions} transitions (BFS depth <= ${MAX_BFS_DEPTH}, layers <= ${MAX_LAYERS})`,

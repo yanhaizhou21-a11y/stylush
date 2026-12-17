@@ -82,10 +82,10 @@ export function BrandKitPanel() {
 
         <button
           type="button"
-          onClick={() => setActiveOverlayId('brand-guidelines')}
+          onClick={() => setActiveOverlayId('brand-specimen')}
           className="w-full py-2 px-3 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] font-mono text-[11px] text-[var(--ink-primary)] hover:opacity-85 transition cursor-pointer"
         >
-          Preview Brand Guidelines Sheet
+          Preview Brand Specimen Sheet
         </button>
       </div>
 

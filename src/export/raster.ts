@@ -2,6 +2,7 @@ import type { BrandKit } from '../core/brandKit';
 import {
   type OverlayCopyState,
   type OverlayTemplateId,
+  type OverlayTemplateSettings,
   renderOverlayTemplate,
 } from '../core/overlayTemplates';
 import { renderLayerStack } from '../core/renderer';
@@ -24,6 +25,7 @@ export interface ExportRasterOptions {
     templateId: OverlayTemplateId;
     copy: OverlayCopyState;
     brandKit: BrandKit;
+    settings?: OverlayTemplateSettings;
   } | null;
 }
 
@@ -137,6 +139,7 @@ export async function exportRasterBlob(opts: ExportRasterOptions): Promise<{
         copy: opts.overlay.copy,
         brandKit: opts.overlay.brandKit,
         artwork: artSnap,
+        settings: opts.overlay.settings,
       });
     }
   }

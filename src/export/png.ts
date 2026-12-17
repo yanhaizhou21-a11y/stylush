@@ -3,6 +3,7 @@ import type { BrandKit } from '../core/brandKit';
 import {
   type OverlayCopyState,
   type OverlayTemplateId,
+  type OverlayTemplateSettings,
   renderOverlayTemplate,
 } from '../core/overlayTemplates';
 import type { Layer, Mask } from '../core/types';
@@ -26,6 +27,7 @@ export interface ExportOverlayConfig {
   templateId: OverlayTemplateId;
   copy: OverlayCopyState;
   brandKit: BrandKit;
+  settings?: OverlayTemplateSettings;
 }
 
 export interface ExportPngOptions {
@@ -82,6 +84,7 @@ export async function exportCanvasPng({
           copy: overlay.copy,
           brandKit: overlay.brandKit,
           artwork: artBitmap,
+          settings: overlay.settings,
         });
         blob = await comp.convertToBlob({ type: 'image/png' });
       }

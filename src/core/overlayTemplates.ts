@@ -1,22 +1,30 @@
-import { type BrandKit, DEFAULT_BRAND_KIT } from './brandKit';
+import {
+  type BrandKit,
+  computeContrastRatio,
+  DEFAULT_BRAND_KIT,
+} from './brandKit';
 import { normalizeHex } from './colorUtils';
 import { resolveStudioFontStack } from './typeSdf';
 
 export type OverlayTemplateId =
   | 'off'
-  | 'brand-guidelines'
-  | 'brand-spread'
-  | 'poster-trio'
-  | 'editorial-grid'
-  | 'report-cover'
-  | 'split-banner'
-  | 'site-hero'
-  | 'social-deck';
+  | 'swiss-poster'
+  | 'monograph-cover'
+  | 'vinyl-jacket'
+  | 'brand-specimen'
+  | 'gallery-triptych';
+
+export type OverlayThemeMode = 'paper' | 'ink' | 'glass';
+export type OverlayAspectPreset = 'auto' | '3:4' | '1:1' | '16:9' | '9:16';
+export type OverlayAlign = 'left' | 'center' | 'right';
 
 export interface OverlayTemplateMeta {
   id: OverlayTemplateId;
+  index: string;
   label: string;
-  category: 'none' | 'brand' | 'editorial' | 'web';
+  category: 'none' | 'poster' | 'editorial' | 'brand';
+  defaultAspect: OverlayAspectPreset;
+  defaultThemeMode: OverlayThemeMode;
   summary: string;
 }
 
@@ -28,45 +36,262 @@ export interface OverlayCopyState {
   ctaLabel: string;
 }
 
+export interface OverlayTemplateSettings {
+  themeMode: OverlayThemeMode;
+  aspect: OverlayAspectPreset;
+  marginScale: number;
+  typeScale: number;
+  align: OverlayAlign;
+  scrimStrength: number;
+  showMarks: boolean;
+  showMonogram: boolean;
+}
+
 export const DEFAULT_OVERLAY_COPY: OverlayCopyState = {
-  eyebrow: 'ISSUE 01 / VISUAL SYSTEM',
-  headline: 'Generative graphic craft for print and screen.',
-  subcopy: 'Non-destructive layer pipelines and deterministic seeds built in the browser.',
-  footer: 'Atelier Meridian Archive',
-  ctaLabel: 'Explore System',
+  eyebrow: 'NO. 04 / ARCHIVE EDITION',
+  headline: 'Forms of Light',
+  subcopy: 'Generative print studies rendered locally in browser WebGL2.',
+  footer: 'ATELIER MERIDIAN / ZURICH',
+  ctaLabel: 'ED. 01',
+};
+
+export const DEFAULT_OVERLAY_SETTINGS: OverlayTemplateSettings = {
+  themeMode: 'paper',
+  aspect: 'auto',
+  marginScale: 1,
+  typeScale: 1,
+  align: 'left',
+  scrimStrength: 0.55,
+  showMarks: true,
+  showMonogram: true,
 };
 
 export const OVERLAY_TEMPLATE_CATALOG: ReadonlyArray<OverlayTemplateMeta> = [
-  { id: 'off', label: 'Pattern only', category: 'none', summary: 'Raw generative canvas without UI frame' },
-  { id: 'brand-guidelines', label: 'Brand Guidelines', category: 'brand', summary: 'Palette HEX specs, type scale, mark & artwork lockup' },
-  { id: 'brand-spread', label: 'Brand Spread', category: 'brand', summary: 'Two-column studio identity presentation card' },
-  { id: 'poster-trio', label: 'Poster Trio', category: 'editorial', summary: 'Three-panel gallery triptych with framing margins' },
-  { id: 'editorial-grid', label: 'Editorial Grid', category: 'editorial', summary: 'Swiss index masthead with hairline rules' },
-  { id: 'report-cover', label: 'Report Cover', category: 'editorial', summary: 'Publication cover framing live artwork' },
-  { id: 'split-banner', label: 'Split Banner', category: 'web', summary: 'Asymmetric 50/50 brand card + artwork panel' },
-  { id: 'site-hero', label: 'Site Hero', category: 'web', summary: 'Minimal browser hero card atop live canvas' },
-  { id: 'social-deck', label: 'Carousel Deck', category: 'brand', summary: 'Four-tile campaign slide sheet' },
+  {
+    id: 'off',
+    index: '00',
+    label: 'Canvas Only',
+    category: 'none',
+    defaultAspect: 'auto',
+    defaultThemeMode: 'glass',
+    summary: 'Raw artwork with no editorial frame',
+  },
+  {
+    id: 'swiss-poster',
+    index: '01',
+    label: 'Swiss Poster',
+    category: 'poster',
+    defaultAspect: '3:4',
+    defaultThemeMode: 'glass',
+    summary: '12-column hairline grid, tight display lockup, print marks',
+  },
+  {
+    id: 'monograph-cover',
+    index: '02',
+    label: 'Exhibition Monograph',
+    category: 'editorial',
+    defaultAspect: '3:4',
+    defaultThemeMode: 'paper',
+    summary: 'Archival mat frame, inset plate, catalog masthead',
+  },
+  {
+    id: 'vinyl-jacket',
+    index: '03',
+    label: 'Album Jacket',
+    category: 'poster',
+    defaultAspect: '1:1',
+    defaultThemeMode: 'glass',
+    summary: '12-inch sleeve layout with catalog stamp and credits',
+  },
+  {
+    id: 'brand-specimen',
+    index: '04',
+    label: 'Brand Specimen',
+    category: 'brand',
+    defaultAspect: '3:4',
+    defaultThemeMode: 'paper',
+    summary: 'Swiss grid identity sheet with HEX, RGB, and WCAG ratios',
+  },
+  {
+    id: 'gallery-triptych',
+    index: '05',
+    label: 'Gallery Triptych',
+    category: 'editorial',
+    defaultAspect: '16:9',
+    defaultThemeMode: 'ink',
+    summary: 'Three-panel continuous crop across archival mat',
+  },
 ];
 
-type Ctx2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
+const VALID_THEME_MODES: ReadonlySet<OverlayThemeMode> = new Set([
+  'paper',
+  'ink',
+  'glass',
+]);
+const VALID_ASPECTS: ReadonlySet<OverlayAspectPreset> = new Set([
+  'auto',
+  '3:4',
+  '1:1',
+  '16:9',
+  '9:16',
+]);
+const VALID_ALIGNS: ReadonlySet<OverlayAlign> = new Set([
+  'left',
+  'center',
+  'right',
+]);
 
-function roundRectPath(
-  ctx: Ctx2D,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  r: number,
-): void {
-  const rad = Math.min(r, w * 0.5, h * 0.5);
-  ctx.beginPath();
-  ctx.moveTo(x + rad, y);
-  ctx.arcTo(x + w, y, x + w, y + h, rad);
-  ctx.arcTo(x + w, y + h, x, y + h, rad);
-  ctx.arcTo(x, y + h, x, y, rad);
-  ctx.arcTo(x, y, x + w, y, rad);
-  ctx.closePath();
+function clampFinite(value: unknown, fallback: number, min: number, max: number): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
+  return Math.min(max, Math.max(min, value));
 }
+
+export function sanitizeOverlaySettings(
+  current: OverlayTemplateSettings,
+  patch?: Partial<OverlayTemplateSettings>,
+): OverlayTemplateSettings {
+  const merged = patch ? { ...current, ...patch } : current;
+  return {
+    themeMode: VALID_THEME_MODES.has(merged.themeMode)
+      ? merged.themeMode
+      : DEFAULT_OVERLAY_SETTINGS.themeMode,
+    aspect: VALID_ASPECTS.has(merged.aspect)
+      ? merged.aspect
+      : DEFAULT_OVERLAY_SETTINGS.aspect,
+    marginScale: clampFinite(merged.marginScale, DEFAULT_OVERLAY_SETTINGS.marginScale, 0.5, 1.6),
+    typeScale: clampFinite(merged.typeScale, DEFAULT_OVERLAY_SETTINGS.typeScale, 0.7, 1.5),
+    align: VALID_ALIGNS.has(merged.align) ? merged.align : DEFAULT_OVERLAY_SETTINGS.align,
+    scrimStrength: clampFinite(merged.scrimStrength, DEFAULT_OVERLAY_SETTINGS.scrimStrength, 0, 1),
+    showMarks: typeof merged.showMarks === 'boolean' ? merged.showMarks : DEFAULT_OVERLAY_SETTINGS.showMarks,
+    showMonogram:
+      typeof merged.showMonogram === 'boolean'
+        ? merged.showMonogram
+        : DEFAULT_OVERLAY_SETTINGS.showMonogram,
+  };
+}
+
+export interface TemplateFrameRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  unit: number;
+  isLetterboxed: boolean;
+}
+
+const ASPECT_NUMERICS: Record<Exclude<OverlayAspectPreset, 'auto'>, number> = {
+  '3:4': 3 / 4,
+  '1:1': 1,
+  '16:9': 16 / 9,
+  '9:16': 9 / 16,
+};
+
+export function computeTemplateFrame(
+  width: number,
+  height: number,
+  aspect: OverlayAspectPreset,
+): TemplateFrameRect {
+  const safeW = Math.max(1, width);
+  const safeH = Math.max(1, height);
+  if (aspect === 'auto') {
+    return {
+      x: 0,
+      y: 0,
+      w: safeW,
+      h: safeH,
+      unit: Math.min(safeW, safeH) / 1000,
+      isLetterboxed: false,
+    };
+  }
+
+  const targetRatio = ASPECT_NUMERICS[aspect];
+  const outerPad = Math.min(safeW, safeH) * 0.045;
+  const availW = Math.max(1, safeW - outerPad * 2);
+  const availH = Math.max(1, safeH - outerPad * 2);
+
+  let fw = availW;
+  let fh = fw / targetRatio;
+  if (fh > availH) {
+    fh = availH;
+    fw = fh * targetRatio;
+  }
+
+  const fx = (safeW - fw) * 0.5;
+  const fy = (safeH - fh) * 0.5;
+
+  return {
+    x: fx,
+    y: fy,
+    w: fw,
+    h: fh,
+    unit: Math.min(fw, fh) / 1000,
+    isLetterboxed: true,
+  };
+}
+
+interface ResolvedPalette {
+  outerMat: string;
+  sheetBg: string;
+  ink: string;
+  muted: string;
+  rule: string;
+  accent: string;
+  onImageInk: string;
+  onImageMuted: string;
+  onImageRule: string;
+}
+
+function resolveTemplatePalette(
+  kit: BrandKit,
+  themeMode: OverlayThemeMode,
+): ResolvedPalette {
+  const accent = normalizeHex(kit.palette.accent) ?? '#ff6a00';
+  const kitGround = normalizeHex(kit.palette.ground) ?? '#f5f2eb';
+  const kitInk = normalizeHex(kit.palette.ink) ?? '#111321';
+
+  if (themeMode === 'ink') {
+    return {
+      outerMat: '#070708',
+      sheetBg: '#0e0e10',
+      ink: '#f5f2eb',
+      muted: 'rgba(245, 242, 235, 0.66)',
+      rule: 'rgba(245, 242, 235, 0.2)',
+      accent,
+      onImageInk: '#f5f2eb',
+      onImageMuted: 'rgba(245, 242, 235, 0.78)',
+      onImageRule: 'rgba(245, 242, 235, 0.3)',
+    };
+  }
+
+  if (themeMode === 'glass') {
+    return {
+      outerMat: '#0b0a09',
+      sheetBg: '#0b0a09',
+      ink: '#f5f2eb',
+      muted: 'rgba(245, 242, 235, 0.74)',
+      rule: 'rgba(245, 242, 235, 0.28)',
+      accent,
+      onImageInk: '#f5f2eb',
+      onImageMuted: 'rgba(245, 242, 235, 0.78)',
+      onImageRule: 'rgba(245, 242, 235, 0.34)',
+    };
+  }
+
+  // 'paper': crisp archival light stock honoring BrandKit ground & ink
+  return {
+    outerMat: '#e6e3dc',
+    sheetBg: kitGround,
+    ink: kitInk,
+    muted: 'rgba(17, 19, 33, 0.62)',
+    rule: 'rgba(17, 19, 33, 0.18)',
+    accent,
+    onImageInk: '#f5f2eb',
+    onImageMuted: 'rgba(245, 242, 235, 0.8)',
+    onImageRule: 'rgba(245, 242, 235, 0.34)',
+  };
+}
+
+type Ctx2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
 function drawCoverImage(
   ctx: Ctx2D,
@@ -75,6 +300,8 @@ function drawCoverImage(
   dy: number,
   dw: number,
   dh: number,
+  panX = 0.5,
+  panY = 0.5,
 ): void {
   const sw = artwork.width || 1;
   const sh = artwork.height || 1;
@@ -86,35 +313,34 @@ function drawCoverImage(
   let ch = sh;
   if (sRatio > dRatio) {
     cw = sh * dRatio;
-    sx = (sw - cw) * 0.5;
+    sx = (sw - cw) * panX;
   } else {
     ch = sw / dRatio;
-    sy = (sh - ch) * 0.5;
+    sy = (sh - ch) * panY;
   }
   ctx.drawImage(artwork, sx, sy, cw, ch, dx, dy, dw, dh);
 }
 
-function wrapText(
+function wrapAlignedText(
   ctx: Ctx2D,
   text: string,
   x: number,
   y: number,
   maxWidth: number,
   lineHeight: number,
+  align: OverlayAlign,
   maxLines = 4,
 ): number {
   const words = text.trim().split(/\s+/).filter(Boolean);
   if (words.length === 0) return y;
+
+  const lines: string[] = [];
   let line = '';
-  let curY = y;
-  let linesDrawn = 0;
   for (let i = 0; i < words.length; i++) {
     const candidate = line ? `${line} ${words[i]}` : words[i];
     if (ctx.measureText(candidate).width > maxWidth && line) {
-      ctx.fillText(line, x, curY);
-      curY += lineHeight;
-      linesDrawn++;
-      if (linesDrawn >= maxLines - 1) {
+      lines.push(line);
+      if (lines.length >= maxLines - 1) {
         line = words.slice(i).join(' ');
         break;
       }
@@ -123,11 +349,91 @@ function wrapText(
       line = candidate;
     }
   }
-  if (line) {
-    ctx.fillText(line, x, curY, maxWidth);
+  if (line) lines.push(line);
+
+  const prevAlign = ctx.textAlign;
+  ctx.textAlign = align;
+  const drawX =
+    align === 'center' ? x + maxWidth * 0.5 : align === 'right' ? x + maxWidth : x;
+
+  let curY = y;
+  for (const l of lines) {
+    ctx.fillText(l, drawX, curY, maxWidth);
     curY += lineHeight;
   }
+  ctx.textAlign = prevAlign;
   return curY;
+}
+
+function drawCropAndRegistrationMarks(
+  ctx: Ctx2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  u: number,
+  color: string,
+): void {
+  const tick = Math.max(8, 16 * u);
+  const gap = Math.max(3, 5 * u);
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = Math.max(1, 1.2 * u);
+
+  // Corner L crop ticks
+  const corners: ReadonlyArray<[number, number, number, number]> = [
+    [x, y, -1, -1],
+    [x + w, y, 1, -1],
+    [x, y + h, -1, 1],
+    [x + w, y + h, 1, 1],
+  ];
+  for (const [cx, cy, dx, dy] of corners) {
+    ctx.beginPath();
+    ctx.moveTo(cx + dx * gap, cy);
+    ctx.lineTo(cx + dx * (gap + tick), cy);
+    ctx.moveTo(cx, cy + dy * gap);
+    ctx.lineTo(cx, cy + dy * (gap + tick));
+    ctx.stroke();
+  }
+
+  // Center top and bottom registration crosshairs
+  const r = Math.max(4, 6 * u);
+  const centers: ReadonlyArray<[number, number]> = [
+    [x + w * 0.5, y - gap - r * 1.4],
+    [x + w * 0.5, y + h + gap + r * 1.4],
+  ];
+  for (const [rx, ry] of centers) {
+    ctx.beginPath();
+    ctx.arc(rx, ry, r, 0, Math.PI * 2);
+    ctx.moveTo(rx - r * 1.7, ry);
+    ctx.lineTo(rx + r * 1.7, ry);
+    ctx.moveTo(rx, ry - r * 1.7);
+    ctx.lineTo(rx, ry + r * 1.7);
+    ctx.stroke();
+  }
+
+  ctx.restore();
+}
+
+function drawMonogramSeal(
+  ctx: Ctx2D,
+  x: number,
+  y: number,
+  size: number,
+  monogram: string,
+  font: BrandKit['typography']['displayFont'],
+  fill: string,
+  textFill: string,
+): void {
+  ctx.save();
+  ctx.fillStyle = fill;
+  ctx.fillRect(x, y, size, size);
+  ctx.fillStyle = textFill;
+  ctx.font = resolveStudioFontStack(font, '700', size * 0.42);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText((monogram || 'ST').slice(0, 3).toUpperCase(), x + size * 0.5, y + size * 0.52);
+  ctx.restore();
 }
 
 function hexRgbLabel(hex: string): string {
@@ -135,7 +441,7 @@ function hexRgbLabel(hex: string): string {
   const r = parseInt(clean.slice(0, 2), 16);
   const g = parseInt(clean.slice(2, 4), 16);
   const b = parseInt(clean.slice(4, 6), 16);
-  return `${r}, ${g}, ${b}`;
+  return `${r} ${g} ${b}`;
 }
 
 export interface RenderOverlayOptions {
@@ -143,11 +449,12 @@ export interface RenderOverlayOptions {
   copy: OverlayCopyState;
   brandKit: BrandKit;
   artwork: HTMLCanvasElement | OffscreenCanvas | ImageBitmap;
+  settings?: Partial<OverlayTemplateSettings>;
 }
 
 /**
- * Composites an editable Overlay Card or Brand Guidelines Sheet onto `ctx` at `(width, height)`.
- * Pure Canvas 2D so live stage previews and 1x/2x/4x exports produce identical results.
+ * Composites a modular print or editorial template onto `ctx` at `(width, height)`.
+ * Pure Canvas 2D so live stage previews, 1x/2x/4x raster exports, and PSD layers match identically.
  */
 export function renderOverlayTemplate(
   ctx: Ctx2D,
@@ -156,12 +463,14 @@ export function renderOverlayTemplate(
   opts: RenderOverlayOptions,
 ): void {
   const { templateId, copy, artwork } = opts;
-  const kit = opts.brandKit ?? DEFAULT_BRAND_KIT;
   if (templateId === 'off') return;
 
-  const s = Math.min(width, height) / 900;
-  const pad = 42 * s;
-  const { ground, surface, ink, primary, accent } = kit.palette;
+  const kit = opts.brandKit ?? DEFAULT_BRAND_KIT;
+  const settings = sanitizeOverlaySettings(DEFAULT_OVERLAY_SETTINGS, opts.settings);
+  const pal = resolveTemplatePalette(kit, settings.themeMode);
+  const frame = computeTemplateFrame(width, height, settings.aspect);
+  const { x: fx, y: fy, w: fw, h: fh, unit: u } = frame;
+  const margin = Math.round(52 * u * settings.marginScale);
   const disp = kit.typography.displayFont;
   const body = kit.typography.bodyFont;
   const mono = kit.typography.monoFont;
@@ -169,366 +478,536 @@ export function renderOverlayTemplate(
   ctx.save();
   ctx.textBaseline = 'top';
 
-  if (templateId === 'brand-guidelines') {
-    // Full Swiss Brand Guidelines Specimen Sheet
-    ctx.fillStyle = ground;
+  // If letterboxed to a fixed print/social ratio, fill archival outer mat first
+  if (frame.isLetterboxed) {
+    ctx.fillStyle = pal.outerMat;
     ctx.fillRect(0, 0, width, height);
+  }
 
-    const cardX = pad;
-    const cardY = pad;
-    const cardW = width - pad * 2;
-    const cardH = height - pad * 2;
-    ctx.fillStyle = surface;
-    roundRectPath(ctx, cardX, cardY, cardW, cardH, 20 * s);
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(17, 19, 33, 0.12)';
-    ctx.lineWidth = Math.max(1, 1.5 * s);
-    ctx.stroke();
-
-    const innerPad = 36 * s;
-    const ix = cardX + innerPad;
-    const iy = cardY + innerPad;
-    const iw = cardW - innerPad * 2;
-
-    // Header row: Monogram lockup + Brand Name + Guidelines Index
-    const badgeSize = 44 * s;
-    ctx.fillStyle = ink;
-    roundRectPath(ctx, ix, iy, badgeSize, badgeSize, 10 * s);
-    ctx.fill();
-    ctx.fillStyle = surface;
-    ctx.font = resolveStudioFontStack(disp, '700', 18 * s);
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText((kit.monogram || 'ST').slice(0, 3).toUpperCase(), ix + badgeSize * 0.5, iy + badgeSize * 0.5);
-
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'top';
-    ctx.fillStyle = ink;
-    ctx.font = resolveStudioFontStack(disp, '600', 26 * s);
-    ctx.fillText(kit.name || 'Brand System', ix + badgeSize + 16 * s, iy + 2 * s);
-    ctx.fillStyle = ink;
-    ctx.globalAlpha = 0.65;
-    ctx.font = resolveStudioFontStack(mono, '500', 12 * s);
-    ctx.fillText(`BRAND GUIDELINES / ${kit.website || 'SPECIMEN 01'}`, ix + badgeSize + 16 * s, iy + 31 * s);
-    ctx.globalAlpha = 1;
-
-    // Divider
-    const div1Y = iy + badgeSize + 22 * s;
-    ctx.strokeStyle = 'rgba(17, 19, 33, 0.12)';
-    ctx.beginPath();
-    ctx.moveTo(ix, div1Y);
-    ctx.lineTo(ix + iw, div1Y);
-    ctx.stroke();
-
-    // Artwork Pattern Specimen Box
-    const artY = div1Y + 22 * s;
-    const artH = cardH * 0.36;
+  // 01. SWISS POSTER (12-col hairline grid + tight display lockup + auto-contrast scrim)
+  if (templateId === 'swiss-poster') {
+    const isFullBleed = settings.themeMode === 'glass';
     ctx.save();
-    roundRectPath(ctx, ix, artY, iw, artH, 14 * s);
+    ctx.beginPath();
+    ctx.rect(fx, fy, fw, fh);
     ctx.clip();
-    drawCoverImage(ctx, artwork, ix, artY, iw, artH);
-    ctx.restore();
-    ctx.strokeStyle = 'rgba(17, 19, 33, 0.14)';
-    roundRectPath(ctx, ix, artY, iw, artH, 14 * s);
+
+    if (isFullBleed) {
+      drawCoverImage(ctx, artwork, fx, fy, fw, fh);
+      const sAmt = settings.scrimStrength;
+      if (sAmt > 0.01) {
+        const topGrad = ctx.createLinearGradient(0, fy, 0, fy + fh * 0.42);
+        topGrad.addColorStop(0, `rgba(11, 10, 9, ${(0.72 * sAmt).toFixed(3)})`);
+        topGrad.addColorStop(1, 'rgba(11, 10, 9, 0)');
+        ctx.fillStyle = topGrad;
+        ctx.fillRect(fx, fy, fw, fh * 0.42);
+
+        const botGrad = ctx.createLinearGradient(0, fy + fh * 0.46, 0, fy + fh);
+        botGrad.addColorStop(0, 'rgba(11, 10, 9, 0)');
+        botGrad.addColorStop(1, `rgba(11, 10, 9, ${(0.88 * sAmt).toFixed(3)})`);
+        ctx.fillStyle = botGrad;
+        ctx.fillRect(fx, fy + fh * 0.46, fw, fh * 0.54);
+      }
+    } else {
+      ctx.fillStyle = pal.sheetBg;
+      ctx.fillRect(fx, fy, fw, fh);
+      const artTop = fy + margin + 46 * u;
+      const artH = fh * 0.54;
+      drawCoverImage(ctx, artwork, fx + margin, artTop, fw - margin * 2, artH);
+      ctx.strokeStyle = pal.rule;
+      ctx.lineWidth = Math.max(1, 1.1 * u);
+      ctx.strokeRect(fx + margin, artTop, fw - margin * 2, artH);
+    }
+
+    const fg = isFullBleed ? pal.onImageInk : pal.ink;
+    const fgMuted = isFullBleed ? pal.onImageMuted : pal.muted;
+    const fgRule = isFullBleed ? pal.onImageRule : pal.rule;
+
+    const ix = fx + margin;
+    const iw = fw - margin * 2;
+
+    // 12-column Swiss guide hairlines (ultra subtle when marks enabled)
+    if (settings.showMarks) {
+      ctx.save();
+      ctx.strokeStyle = fgRule;
+      ctx.globalAlpha = 0.35;
+      ctx.lineWidth = Math.max(0.75, 0.8 * u);
+      for (let col = 1; col < 12; col++) {
+        const gx = ix + (iw / 12) * col;
+        ctx.beginPath();
+        ctx.moveTo(gx, fy + margin);
+        ctx.lineTo(gx, fy + fh - margin);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // Top Swiss masthead strip
+    const topY = fy + margin;
+    ctx.fillStyle = fgMuted;
+    ctx.font = resolveStudioFontStack(mono, '500', 13 * u * settings.typeScale);
+    ctx.fillText(copy.eyebrow.toUpperCase(), ix, topY, iw * 0.72);
+
+    ctx.textAlign = 'right';
+    ctx.fillStyle = fg;
+    ctx.fillText((copy.ctaLabel || '01').toUpperCase(), ix + iw, topY, iw * 0.25);
+    ctx.textAlign = 'left';
+
+    ctx.strokeStyle = fgRule;
+    ctx.lineWidth = Math.max(1, 1.2 * u);
+    ctx.beginPath();
+    ctx.moveTo(ix, topY + 26 * u);
+    ctx.lineTo(ix + iw, topY + 26 * u);
     ctx.stroke();
 
-    // Color Palette Swatches (5 tokens)
-    const palY = artY + artH + 24 * s;
-    ctx.fillStyle = ink;
-    ctx.globalAlpha = 0.6;
-    ctx.font = resolveStudioFontStack(mono, '600', 11 * s);
-    ctx.fillText('01 / COLOR SYSTEM', ix, palY);
-    ctx.globalAlpha = 1;
+    // Oversized Swiss Display Headline in lower editorial zone
+    const headlineSize = Math.round((fw > fh ? 74 : 92) * u * settings.typeScale);
+    const headlineY = isFullBleed
+      ? fy + fh - margin - headlineSize * 2.45 - 64 * u
+      : fy + margin + 46 * u + fh * 0.54 + 28 * u;
 
+    ctx.fillStyle = fg;
+    ctx.font = resolveStudioFontStack(disp, '700', headlineSize);
+    const afterHeadlineY = wrapAlignedText(
+      ctx,
+      copy.headline,
+      ix,
+      headlineY,
+      iw,
+      headlineSize * 0.94,
+      settings.align,
+      3,
+    );
+
+    // Subcopy locked cleanly under headline
+    const subSize = Math.round(18 * u * settings.typeScale);
+    ctx.fillStyle = fgMuted;
+    ctx.font = resolveStudioFontStack(body, '400', subSize);
+    wrapAlignedText(
+      ctx,
+      copy.subcopy,
+      ix,
+      afterHeadlineY + 14 * u,
+      Math.min(iw, iw * 0.78),
+      subSize * 1.4,
+      settings.align,
+      2,
+    );
+
+    // Bottom architectural rule + colophon + monogram
+    const footY = fy + fh - margin - 20 * u;
+    ctx.strokeStyle = fgRule;
+    ctx.beginPath();
+    ctx.moveTo(ix, footY - 14 * u);
+    ctx.lineTo(ix + iw, footY - 14 * u);
+    ctx.stroke();
+
+    ctx.fillStyle = fgMuted;
+    ctx.font = resolveStudioFontStack(mono, '500', 12 * u);
+    ctx.fillText(copy.footer.toUpperCase(), ix, footY, iw * 0.72);
+
+    if (settings.showMonogram) {
+      const mSize = 26 * u;
+      drawMonogramSeal(
+        ctx,
+        ix + iw - mSize,
+        footY - 6 * u,
+        mSize,
+        kit.monogram,
+        disp,
+        fg,
+        isFullBleed ? '#0b0a09' : pal.sheetBg,
+      );
+    }
+
+    ctx.restore();
+    if (settings.showMarks && frame.isLetterboxed) {
+      drawCropAndRegistrationMarks(ctx, fx, fy, fw, fh, u, pal.ink);
+    }
+    ctx.restore();
+    return;
+  }
+
+  // 02. EXHIBITION MONOGRAPH COVER (Museum mat + inset artwork + crisp typographic colophon)
+  if (templateId === 'monograph-cover') {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(fx, fy, fw, fh);
+    ctx.clip();
+
+    const sheetBg = settings.themeMode === 'glass' ? '#0e0e10' : pal.sheetBg;
+    const fg = settings.themeMode === 'glass' ? '#f5f2eb' : pal.ink;
+    const fgMuted = settings.themeMode === 'glass' ? 'rgba(245,242,235,0.68)' : pal.muted;
+    const fgRule = settings.themeMode === 'glass' ? 'rgba(245,242,235,0.2)' : pal.rule;
+
+    ctx.fillStyle = sheetBg;
+    ctx.fillRect(fx, fy, fw, fh);
+
+    const ix = fx + margin;
+    const iw = fw - margin * 2;
+    const topY = fy + margin;
+
+    // Top museum header
+    ctx.fillStyle = fgMuted;
+    ctx.font = resolveStudioFontStack(mono, '500', 12 * u * settings.typeScale);
+    ctx.fillText(copy.eyebrow.toUpperCase(), ix, topY, iw * 0.65);
+
+    ctx.textAlign = 'right';
+    ctx.fillText((kit.website || copy.ctaLabel || 'VOL. I').toUpperCase(), ix + iw, topY, iw * 0.32);
+    ctx.textAlign = 'left';
+
+    // Inset framed plate
+    const plateTop = topY + 34 * u;
+    const plateH = Math.max(120 * u, fh - margin * 2 - 210 * u * settings.typeScale);
+    drawCoverImage(ctx, artwork, ix, plateTop, iw, plateH);
+    ctx.strokeStyle = fgRule;
+    ctx.lineWidth = Math.max(1, 1.2 * u);
+    ctx.strokeRect(ix, plateTop, iw, plateH);
+
+    // Monograph title block beneath plate
+    const titleY = plateTop + plateH + 28 * u;
+    const titleSize = Math.round(48 * u * settings.typeScale);
+    ctx.fillStyle = fg;
+    ctx.font = resolveStudioFontStack(disp, '600', titleSize);
+    const afterTitle = wrapAlignedText(
+      ctx,
+      copy.headline,
+      ix,
+      titleY,
+      iw,
+      titleSize * 1.04,
+      settings.align,
+      2,
+    );
+
+    ctx.fillStyle = fgMuted;
+    ctx.font = resolveStudioFontStack(body, '400', 16 * u * settings.typeScale);
+    wrapAlignedText(
+      ctx,
+      copy.subcopy,
+      ix,
+      afterTitle + 10 * u,
+      iw,
+      22 * u * settings.typeScale,
+      settings.align,
+      2,
+    );
+
+    // Bottom catalog stamp
+    const footY = fy + fh - margin - 14 * u;
+    ctx.strokeStyle = fgRule;
+    ctx.beginPath();
+    ctx.moveTo(ix, footY - 12 * u);
+    ctx.lineTo(ix + iw, footY - 12 * u);
+    ctx.stroke();
+
+    ctx.fillStyle = fgMuted;
+    ctx.font = resolveStudioFontStack(mono, '500', 11 * u);
+    ctx.fillText(copy.footer.toUpperCase(), ix, footY, iw * 0.72);
+
+    if (settings.showMonogram) {
+      ctx.textAlign = 'right';
+      ctx.fillStyle = pal.accent;
+      ctx.fillText((kit.monogram || 'ST').toUpperCase(), ix + iw, footY);
+      ctx.textAlign = 'left';
+    }
+
+    ctx.restore();
+    if (settings.showMarks && frame.isLetterboxed) {
+      drawCropAndRegistrationMarks(ctx, fx, fy, fw, fh, u, pal.ink);
+    }
+    ctx.restore();
+    return;
+  }
+
+  // 03. ALBUM / VINYL JACKET (12" sleeve geometry with sharp catalog typography)
+  if (templateId === 'vinyl-jacket') {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(fx, fy, fw, fh);
+    ctx.clip();
+
+    const isFullBleed = settings.themeMode === 'glass';
+    const sleevePad = isFullBleed ? 0 : Math.round(28 * u * settings.marginScale);
+
+    if (!isFullBleed) {
+      ctx.fillStyle = pal.sheetBg;
+      ctx.fillRect(fx, fy, fw, fh);
+    }
+
+    const artX = fx + sleevePad;
+    const artY = fy + sleevePad;
+    const artW = fw - sleevePad * 2;
+    const artH = fh - sleevePad * 2;
+    drawCoverImage(ctx, artwork, artX, artY, artW, artH);
+
+    // Directional contrast scrim over artwork
+    const sAmt = Math.max(0.15, settings.scrimStrength);
+    const botGrad = ctx.createLinearGradient(0, artY + artH * 0.45, 0, artY + artH);
+    botGrad.addColorStop(0, 'rgba(10, 9, 8, 0)');
+    botGrad.addColorStop(1, `rgba(10, 9, 8, ${(0.86 * sAmt).toFixed(3)})`);
+    ctx.fillStyle = botGrad;
+    ctx.fillRect(artX, artY + artH * 0.45, artW, artH * 0.55);
+
+    const topGrad = ctx.createLinearGradient(0, artY, 0, artY + artH * 0.25);
+    topGrad.addColorStop(0, `rgba(10, 9, 8, ${(0.58 * sAmt).toFixed(3)})`);
+    topGrad.addColorStop(1, 'rgba(10, 9, 8, 0)');
+    ctx.fillStyle = topGrad;
+    ctx.fillRect(artX, artY, artW, artH * 0.25);
+
+    const innerPad = Math.round(42 * u * settings.marginScale);
+    const tx = artX + innerPad;
+    const tw = artW - innerPad * 2;
+
+    // Top sleeve stamp
+    ctx.fillStyle = pal.onImageMuted;
+    ctx.font = resolveStudioFontStack(mono, '600', 12 * u * settings.typeScale);
+    ctx.fillText(copy.eyebrow.toUpperCase(), tx, artY + innerPad, tw * 0.65);
+
+    if (settings.showMonogram) {
+      const mSize = 30 * u;
+      drawMonogramSeal(
+        ctx,
+        tx + tw - mSize,
+        artY + innerPad - 4 * u,
+        mSize,
+        kit.monogram,
+        disp,
+        '#f5f2eb',
+        '#0b0a09',
+      );
+    }
+
+    // Subtle sleeve inner border
+    if (settings.showMarks) {
+      ctx.strokeStyle = 'rgba(245, 242, 235, 0.22)';
+      ctx.lineWidth = Math.max(1, 1 * u);
+      ctx.strokeRect(
+        artX + innerPad * 0.45,
+        artY + innerPad * 0.45,
+        artW - innerPad * 0.9,
+        artH - innerPad * 0.9,
+      );
+    }
+
+    // Oversized album title + credits line
+    const titleSize = Math.round(68 * u * settings.typeScale);
+    const titleY = artY + artH - innerPad - titleSize * 1.9 - 38 * u;
+    ctx.fillStyle = pal.onImageInk;
+    ctx.font = resolveStudioFontStack(disp, '700', titleSize);
+    wrapAlignedText(ctx, copy.headline, tx, titleY, tw, titleSize * 0.94, settings.align, 2);
+
+    const footY = artY + artH - innerPad - 16 * u;
+    ctx.fillStyle = pal.onImageMuted;
+    ctx.font = resolveStudioFontStack(mono, '500', 12 * u);
+    ctx.fillText(copy.footer.toUpperCase(), tx, footY, tw * 0.68);
+    ctx.textAlign = 'right';
+    ctx.fillText((copy.ctaLabel || 'SIDE A / 33 RPM').toUpperCase(), tx + tw, footY, tw * 0.3);
+    ctx.textAlign = 'left';
+
+    ctx.restore();
+    if (settings.showMarks && frame.isLetterboxed) {
+      drawCropAndRegistrationMarks(ctx, fx, fy, fw, fh, u, pal.ink);
+    }
+    ctx.restore();
+    return;
+  }
+
+  // 04. BRAND SPECIMEN SHEET (Architectural Swiss identity board, zero SaaS rounded cards)
+  if (templateId === 'brand-specimen') {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(fx, fy, fw, fh);
+    ctx.clip();
+
+    const sheetBg = settings.themeMode === 'ink' ? '#0e0e10' : pal.sheetBg;
+    const fg = settings.themeMode === 'ink' ? '#f5f2eb' : pal.ink;
+    const fgMuted = settings.themeMode === 'ink' ? 'rgba(245,242,235,0.65)' : pal.muted;
+    const fgRule = settings.themeMode === 'ink' ? 'rgba(245,242,235,0.18)' : pal.rule;
+
+    ctx.fillStyle = sheetBg;
+    ctx.fillRect(fx, fy, fw, fh);
+
+    const ix = fx + margin;
+    const iw = fw - margin * 2;
+    let curY = fy + margin;
+
+    // Header: Monogram square + Brand name + URL/Spec
+    const seal = 44 * u;
+    if (settings.showMonogram) {
+      drawMonogramSeal(ctx, ix, curY, seal, kit.monogram, disp, fg, sheetBg);
+    }
+    const nameX = settings.showMonogram ? ix + seal + 16 * u : ix;
+    ctx.fillStyle = fg;
+    ctx.font = resolveStudioFontStack(disp, '700', 26 * u * settings.typeScale);
+    ctx.fillText(kit.name || 'Brand System', nameX, curY + 2 * u, iw * 0.6);
+
+    ctx.fillStyle = fgMuted;
+    ctx.font = resolveStudioFontStack(mono, '500', 11 * u);
+    ctx.fillText(`SPECIMEN / ${(kit.website || copy.eyebrow).toUpperCase()}`, nameX, curY + 31 * u, iw * 0.6);
+
+    ctx.textAlign = 'right';
+    ctx.fillText('IDENTITY SYSTEM 01', ix + iw, curY + 14 * u);
+    ctx.textAlign = 'left';
+
+    curY += seal + 20 * u;
+    ctx.strokeStyle = fgRule;
+    ctx.lineWidth = Math.max(1, 1.1 * u);
+    ctx.beginPath();
+    ctx.moveTo(ix, curY);
+    ctx.lineTo(ix + iw, curY);
+    ctx.stroke();
+
+    // Artwork specimen plate (sharp architectural rectangle, zero pill radius)
+    curY += 20 * u;
+    const artH = fh * 0.34;
+    drawCoverImage(ctx, artwork, ix, curY, iw, artH);
+    ctx.strokeStyle = fgRule;
+    ctx.strokeRect(ix, curY, iw, artH);
+
+    // 01 / Color Palette Strip with HEX, RGB & WCAG contrast ratio
+    curY += artH + 24 * u;
+    ctx.fillStyle = fgMuted;
+    ctx.font = resolveStudioFontStack(mono, '600', 11 * u);
+    ctx.fillText('01 / COLOR SYSTEM & CONTRAST', ix, curY);
+
+    curY += 20 * u;
     const swatches: ReadonlyArray<[string, string]> = [
-      ['GROUND', ground],
-      ['SURFACE', surface],
-      ['INK', ink],
-      ['PRIMARY', primary],
-      ['ACCENT', accent],
+      ['GROUND', kit.palette.ground],
+      ['SURFACE', kit.palette.surface],
+      ['INK', kit.palette.ink],
+      ['PRIMARY', kit.palette.primary],
+      ['ACCENT', kit.palette.accent],
     ];
-    const swGap = 12 * s;
+    const swGap = 10 * u;
     const swW = (iw - swGap * 4) / 5;
-    const swH = 62 * s;
-    const swY = palY + 20 * s;
+    const swH = 56 * u;
 
     for (let i = 0; i < swatches.length; i++) {
       const [label, hex] = swatches[i];
       const sx = ix + i * (swW + swGap);
       ctx.fillStyle = hex;
-      roundRectPath(ctx, sx, swY, swW, swH, 10 * s);
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(17, 19, 33, 0.16)';
-      ctx.stroke();
+      ctx.fillRect(sx, curY, swW, swH);
+      ctx.strokeStyle = fgRule;
+      ctx.strokeRect(sx, curY, swW, swH);
 
-      ctx.fillStyle = ink;
-      ctx.font = resolveStudioFontStack(mono, '600', 11 * s);
-      ctx.fillText(label, sx, swY + swH + 8 * s);
-      ctx.globalAlpha = 0.7;
-      ctx.font = resolveStudioFontStack(mono, '400', 10 * s);
-      ctx.fillText(hex.toUpperCase(), sx, swY + swH + 23 * s);
-      ctx.fillText(hexRgbLabel(hex), sx, swY + swH + 36 * s);
-      ctx.globalAlpha = 1;
+      const ratio = computeContrastRatio(hex, kit.palette.ground);
+      ctx.fillStyle = fg;
+      ctx.font = resolveStudioFontStack(mono, '600', 10 * u);
+      ctx.fillText(label, sx, curY + swH + 8 * u, swW);
+      ctx.fillStyle = fgMuted;
+      ctx.font = resolveStudioFontStack(mono, '400', 9.5 * u);
+      ctx.fillText(hex.toUpperCase(), sx, curY + swH + 22 * u, swW);
+      ctx.fillText(`RGB ${hexRgbLabel(hex)}`, sx, curY + swH + 35 * u, swW);
+      ctx.fillText(`${ratio.toFixed(1)}:1`, sx, curY + swH + 48 * u, swW);
     }
 
-    // Typography Scale Specimen
-    const typeY = swY + swH + 64 * s;
-    ctx.fillStyle = ink;
-    ctx.globalAlpha = 0.6;
-    ctx.font = resolveStudioFontStack(mono, '600', 11 * s);
-    ctx.fillText('02 / TYPOGRAPHY SPECIMEN', ix, typeY);
-    ctx.globalAlpha = 1;
-
-    ctx.fillStyle = ink;
-    ctx.font = resolveStudioFontStack(disp, '700', 30 * s);
-    ctx.fillText(`Aa Bb Cc  ${disp}`, ix, typeY + 20 * s, iw);
-
-    ctx.globalAlpha = 0.78;
-    ctx.font = resolveStudioFontStack(body, '400', 15 * s);
-    wrapText(ctx, `${body}: ${kit.tagline || copy.subcopy}`, ix, typeY + 58 * s, iw, 20 * s, 2);
-
-    ctx.globalAlpha = 0.6;
-    ctx.font = resolveStudioFontStack(mono, '500', 11 * s);
-    ctx.fillText(`MONO READOUT: ${mono.toUpperCase()} / 0123456789`, ix, cardY + cardH - innerPad - 12 * s);
-    ctx.restore();
-    return;
-  }
-
-  if (templateId === 'brand-spread') {
-    const cardW = width - pad * 2;
-    const cardH = Math.min(height * 0.56, 540 * s);
-    const cardX = pad;
-    const cardY = (height - cardH) * 0.5;
-    ctx.fillStyle = surface;
-    roundRectPath(ctx, cardX, cardY, cardW, cardH, 20 * s);
-    ctx.fill();
-
-    const half = cardW * 0.5;
-    ctx.save();
-    roundRectPath(ctx, cardX + 16 * s, cardY + 16 * s, half - 24 * s, cardH - 32 * s, 14 * s);
-    ctx.clip();
-    drawCoverImage(ctx, artwork, cardX + 16 * s, cardY + 16 * s, half - 24 * s, cardH - 32 * s);
-    ctx.restore();
-
-    const tx = cardX + half + 12 * s;
-    const tw = half - 36 * s;
-    ctx.fillStyle = primary;
-    ctx.font = resolveStudioFontStack(mono, '600', 11 * s);
-    ctx.fillText(copy.eyebrow.toUpperCase(), tx, cardY + 36 * s, tw);
-
-    ctx.fillStyle = ink;
-    ctx.font = resolveStudioFontStack(disp, '700', 32 * s);
-    const nextY = wrapText(ctx, copy.headline, tx, cardY + 62 * s, tw, 36 * s, 4);
-
-    ctx.globalAlpha = 0.75;
-    ctx.font = resolveStudioFontStack(body, '400', 15 * s);
-    wrapText(ctx, copy.subcopy, tx, nextY + 14 * s, tw, 21 * s, 4);
-
-    ctx.globalAlpha = 0.6;
-    ctx.font = resolveStudioFontStack(mono, '500', 11 * s);
-    ctx.fillText(kit.name, tx, cardY + cardH - 42 * s, tw);
-    ctx.restore();
-    return;
-  }
-
-  if (templateId === 'poster-trio') {
-    const gap = 16 * s;
-    const panelW = (width - pad * 2 - gap * 2) / 3;
-    const panelH = height - pad * 3.2;
-    const topY = pad * 1.4;
-    ctx.fillStyle = ground;
-    ctx.fillRect(0, 0, width, height);
-
-    for (let i = 0; i < 3; i++) {
-      const px = pad + i * (panelW + gap);
-      ctx.save();
-      roundRectPath(ctx, px, topY, panelW, panelH, 12 * s);
-      ctx.clip();
-      const zoomOffset = (i - 1) * 40 * s;
-      drawCoverImage(ctx, artwork, px - zoomOffset * 0.5, topY, panelW + Math.abs(zoomOffset), panelH);
-      ctx.restore();
-    }
-
-    ctx.fillStyle = ink;
-    ctx.font = resolveStudioFontStack(mono, '600', 12 * s);
-    ctx.fillText(copy.eyebrow, pad, pad * 0.65);
-    ctx.font = resolveStudioFontStack(disp, '600', 22 * s);
-    ctx.fillText(copy.headline, pad, height - pad * 1.15, width - pad * 2);
-    ctx.restore();
-    return;
-  }
-
-  if (templateId === 'editorial-grid') {
-    // Crisp Swiss masthead & footer lines over full-bleed artwork
-    ctx.fillStyle = 'rgba(17, 19, 33, 0.22)';
-    ctx.fillRect(0, 0, width, height);
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
-    ctx.lineWidth = Math.max(1, 1.5 * s);
-    ctx.strokeRect(pad, pad, width - pad * 2, height - pad * 2);
-
-    ctx.fillStyle = '#ffffff';
-    ctx.font = resolveStudioFontStack(mono, '600', 13 * s);
-    ctx.fillText(copy.eyebrow.toUpperCase(), pad + 24 * s, pad + 24 * s);
-
-    ctx.font = resolveStudioFontStack(disp, '700', 52 * s);
-    wrapText(ctx, copy.headline, pad + 24 * s, pad + 56 * s, width - pad * 2 - 48 * s, 54 * s, 3);
-
-    const footY = height - pad - 44 * s;
+    // 02 / Typography Specimen Scale
+    curY += swH + 74 * u;
+    ctx.strokeStyle = fgRule;
     ctx.beginPath();
-    ctx.moveTo(pad, footY - 14 * s);
-    ctx.lineTo(width - pad, footY - 14 * s);
+    ctx.moveTo(ix, curY - 12 * u);
+    ctx.lineTo(ix + iw, curY - 12 * u);
     ctx.stroke();
-    ctx.font = resolveStudioFontStack(mono, '500', 12 * s);
-    ctx.fillText(copy.footer, pad + 24 * s, footY);
+
+    ctx.fillStyle = fgMuted;
+    ctx.font = resolveStudioFontStack(mono, '600', 11 * u);
+    ctx.fillText('02 / TYPOGRAPHY SPECIMEN', ix, curY);
+
+    ctx.fillStyle = fg;
+    ctx.font = resolveStudioFontStack(disp, '700', 36 * u * settings.typeScale);
+    ctx.fillText(`Aa Bb Cc  ${disp}`, ix, curY + 20 * u, iw);
+
+    ctx.fillStyle = fgMuted;
+    ctx.font = resolveStudioFontStack(body, '400', 15 * u * settings.typeScale);
+    wrapAlignedText(
+      ctx,
+      `${body} / ${kit.tagline || copy.subcopy}`,
+      ix,
+      curY + 66 * u,
+      iw,
+      21 * u,
+      'left',
+      2,
+    );
+
+    ctx.font = resolveStudioFontStack(mono, '500', 11 * u);
+    ctx.fillText(
+      `${mono.toUpperCase()} / 0123456789 / ${copy.footer.toUpperCase()}`,
+      ix,
+      fy + fh - margin - 14 * u,
+      iw,
+    );
+
     ctx.restore();
-    return;
-  }
-
-  if (templateId === 'report-cover') {
-    const cardX = pad;
-    const cardY = pad;
-    const cardW = width - pad * 2;
-    const cardH = height - pad * 2;
-    ctx.fillStyle = surface;
-    roundRectPath(ctx, cardX, cardY, cardW, cardH, 16 * s);
-    ctx.fill();
-
-    const ip = 32 * s;
-    ctx.fillStyle = ink;
-    ctx.font = resolveStudioFontStack(mono, '600', 12 * s);
-    ctx.fillText(copy.eyebrow.toUpperCase(), cardX + ip, cardY + ip);
-
-    ctx.font = resolveStudioFontStack(disp, '700', 42 * s);
-    const nextY = wrapText(ctx, copy.headline, cardX + ip, cardY + ip + 28 * s, cardW - ip * 2, 46 * s, 3);
-
-    const artY = nextY + 20 * s;
-    const artH = cardY + cardH - artY - ip - 32 * s;
-    ctx.save();
-    roundRectPath(ctx, cardX + ip, artY, cardW - ip * 2, Math.max(80 * s, artH), 12 * s);
-    ctx.clip();
-    drawCoverImage(ctx, artwork, cardX + ip, artY, cardW - ip * 2, Math.max(80 * s, artH));
-    ctx.restore();
-
-    ctx.fillStyle = ink;
-    ctx.globalAlpha = 0.7;
-    ctx.font = resolveStudioFontStack(mono, '500', 12 * s);
-    ctx.fillText(copy.footer, cardX + ip, cardY + cardH - ip - 14 * s);
-    ctx.restore();
-    return;
-  }
-
-  if (templateId === 'split-banner') {
-    const cardW = width - pad * 2;
-    const cardH = height * 0.44;
-    const cardX = pad;
-    const cardY = (height - cardH) * 0.5;
-    ctx.fillStyle = surface;
-    roundRectPath(ctx, cardX, cardY, cardW, cardH, 18 * s);
-    ctx.fill();
-
-    const leftW = cardW * 0.48;
-    ctx.save();
-    roundRectPath(ctx, cardX, cardY, leftW, cardH, 18 * s);
-    ctx.clip();
-    drawCoverImage(ctx, artwork, cardX, cardY, leftW, cardH);
-    ctx.restore();
-
-    const tx = cardX + leftW + 28 * s;
-    const tw = cardW - leftW - 52 * s;
-    ctx.fillStyle = ink;
-    ctx.font = resolveStudioFontStack(disp, '700', 30 * s);
-    const nextY = wrapText(ctx, copy.headline, tx, cardY + 34 * s, tw, 34 * s, 3);
-
-    ctx.globalAlpha = 0.72;
-    ctx.font = resolveStudioFontStack(body, '400', 14 * s);
-    wrapText(ctx, copy.subcopy, tx, nextY + 10 * s, tw, 20 * s, 3);
-
-    ctx.globalAlpha = 1;
-    const btnW = Math.min(tw, 168 * s);
-    const btnH = 40 * s;
-    const btnY = cardY + cardH - 32 * s - btnH;
-    ctx.fillStyle = ink;
-    roundRectPath(ctx, tx, btnY, btnW, btnH, 999);
-    ctx.fill();
-    ctx.fillStyle = surface;
-    ctx.font = resolveStudioFontStack(body, '600', 13 * s);
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(copy.ctaLabel || 'Explore', tx + btnW * 0.5, btnY + btnH * 0.5);
-    ctx.restore();
-    return;
-  }
-
-  if (templateId === 'site-hero') {
-    const cardW = width * 0.76;
-    const cardH = height * 0.46;
-    const cardX = (width - cardW) * 0.5;
-    const cardY = (height - cardH) * 0.5;
-
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
-    roundRectPath(ctx, cardX, cardY, cardW, cardH, 22 * s);
-    ctx.fill();
-
-    const ip = 36 * s;
-    ctx.fillStyle = '#111321';
-    ctx.font = resolveStudioFontStack(mono, '600', 12 * s);
-    ctx.fillText(kit.name.toUpperCase(), cardX + ip, cardY + ip);
-
-    ctx.font = resolveStudioFontStack(disp, '700', 36 * s);
-    const nextY = wrapText(ctx, copy.headline, cardX + ip, cardY + ip + 28 * s, cardW - ip * 2, 40 * s, 3);
-
-    ctx.fillStyle = '#3f4459';
-    ctx.font = resolveStudioFontStack(body, '400', 15 * s);
-    wrapText(ctx, copy.subcopy, cardX + ip, nextY + 12 * s, cardW - ip * 2, 21 * s, 3);
-
-    const btnW = 164 * s;
-    const btnH = 42 * s;
-    const btnY = cardY + cardH - ip - btnH;
-    ctx.fillStyle = '#111321';
-    roundRectPath(ctx, cardX + ip, btnY, btnW, btnH, 10 * s);
-    ctx.fill();
-    ctx.fillStyle = '#ffffff';
-    ctx.font = resolveStudioFontStack(body, '600', 13 * s);
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(copy.ctaLabel || 'Open Studio', cardX + ip + btnW * 0.5, btnY + btnH * 0.5);
-    ctx.restore();
-    return;
-  }
-
-  // social-deck: 2x2 slide grid over ground
-  ctx.fillStyle = ground;
-  ctx.fillRect(0, 0, width, height);
-  const gap = 18 * s;
-  const tileW = (width - pad * 2 - gap) * 0.5;
-  const tileH = (height - pad * 2 - gap) * 0.5;
-  const titles = [copy.eyebrow, copy.headline, copy.subcopy, copy.footer];
-
-  for (let i = 0; i < 4; i++) {
-    const col = i % 2;
-    const row = Math.floor(i / 2);
-    const tx = pad + col * (tileW + gap);
-    const ty = pad + row * (tileH + gap);
-
-    ctx.save();
-    roundRectPath(ctx, tx, ty, tileW, tileH, 14 * s);
-    ctx.clip();
-    if (i === 0 || i === 3) {
-      drawCoverImage(ctx, artwork, tx, ty, tileW, tileH);
-      ctx.fillStyle = 'rgba(17, 19, 33, 0.35)';
-      ctx.fillRect(tx, ty, tileW, tileH);
-      ctx.fillStyle = '#ffffff';
-    } else {
-      ctx.fillStyle = surface;
-      ctx.fillRect(tx, ty, tileW, tileH);
-      ctx.fillStyle = ink;
+    if (settings.showMarks && frame.isLetterboxed) {
+      drawCropAndRegistrationMarks(ctx, fx, fy, fw, fh, u, pal.ink);
     }
-    ctx.font = resolveStudioFontStack(disp, '600', 22 * s);
-    wrapText(ctx, titles[i] || kit.name, tx + 22 * s, ty + 24 * s, tileW - 44 * s, 26 * s, 4);
-    ctx.font = resolveStudioFontStack(mono, '500', 11 * s);
-    ctx.fillText(`0${i + 1}`, tx + 22 * s, ty + tileH - 30 * s);
     ctx.restore();
+    return;
   }
 
+  // 05. GALLERY TRIPTYCH (Three continuous archival plates with gallery colophon)
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(fx, fy, fw, fh);
+  ctx.clip();
+
+  const sheetBg = settings.themeMode === 'glass' ? '#0e0e10' : pal.sheetBg;
+  const fg = settings.themeMode === 'glass' ? '#f5f2eb' : pal.ink;
+  const fgMuted = settings.themeMode === 'glass' ? 'rgba(245,242,235,0.66)' : pal.muted;
+  const fgRule = settings.themeMode === 'glass' ? 'rgba(245,242,235,0.2)' : pal.rule;
+
+  ctx.fillStyle = sheetBg;
+  ctx.fillRect(fx, fy, fw, fh);
+
+  const ix = fx + margin;
+  const iw = fw - margin * 2;
+  const topY = fy + margin;
+  const gap = Math.max(10, 18 * u * settings.marginScale);
+  const panelW = (iw - gap * 2) / 3;
+  const headerH = 32 * u;
+  const footerH = 88 * u * settings.typeScale;
+  const panelTop = topY + headerH;
+  const panelH = Math.max(100 * u, fh - margin * 2 - headerH - footerH);
+
+  // Top gallery strip
+  ctx.fillStyle = fgMuted;
+  ctx.font = resolveStudioFontStack(mono, '500', 12 * u);
+  ctx.fillText(copy.eyebrow.toUpperCase(), ix, topY, iw * 0.65);
+  ctx.textAlign = 'right';
+  ctx.fillText('TRIPTYCH 01 / 02 / 03', ix + iw, topY);
+  ctx.textAlign = 'left';
+
+  // Three continuous cropped plates panning left -> center -> right
+  const panStops = [0.15, 0.5, 0.85];
+  for (let i = 0; i < 3; i++) {
+    const px = ix + i * (panelW + gap);
+    drawCoverImage(ctx, artwork, px, panelTop, panelW, panelH, panStops[i], 0.5);
+    ctx.strokeStyle = fgRule;
+    ctx.lineWidth = Math.max(1, 1 * u);
+    ctx.strokeRect(px, panelTop, panelW, panelH);
+
+    ctx.fillStyle = fgMuted;
+    ctx.font = resolveStudioFontStack(mono, '500', 10 * u);
+    ctx.fillText(`PLATE 0${i + 1}`, px, panelTop + panelH + 10 * u);
+  }
+
+  // Bottom exhibition title + colophon
+  const titleY = panelTop + panelH + 34 * u;
+  ctx.fillStyle = fg;
+  ctx.font = resolveStudioFontStack(disp, '600', 28 * u * settings.typeScale);
+  wrapAlignedText(ctx, copy.headline, ix, titleY, iw * 0.68, 32 * u, settings.align, 1);
+
+  ctx.textAlign = 'right';
+  ctx.fillStyle = fgMuted;
+  ctx.font = resolveStudioFontStack(mono, '500', 11 * u);
+  ctx.fillText(copy.footer.toUpperCase(), ix + iw, titleY + 10 * u, iw * 0.3);
+  ctx.textAlign = 'left';
+
+  ctx.restore();
+  if (settings.showMarks && frame.isLetterboxed) {
+    drawCropAndRegistrationMarks(ctx, fx, fy, fw, fh, u, pal.ink);
+  }
   ctx.restore();
 }

@@ -9,6 +9,7 @@ import { getGenreDemoById, type GenreDemoId, type GenreDemoItem } from './core/d
 import {
   generateBotanicalDemo,
   generateCrosswalkDemo,
+  loadBitmapFromUrl,
   loadGenreDemo,
 } from './core/demoImages';
 import { normalizeWorkingBitmap, resolveCanvasSize } from './core/layerStack';
@@ -47,6 +48,7 @@ export function App() {
   const activeOverlayId = useStudioStore((s) => s.activeOverlayId);
   const overlayVisible = useStudioStore((s) => s.overlayVisible);
   const overlayCopy = useStudioStore((s) => s.overlayCopy);
+  const overlaySettings = useStudioStore((s) => s.overlaySettings);
   const brandKit = useStudioStore((s) => s.brandKit);
 
   const setView = useStudioStore((s) => s.setView);
@@ -435,7 +437,12 @@ export function App() {
         const activeLayer = layers.find((l) => l.id === selectedLayerId) ?? layers[0];
         const overlay =
           overlayVisible && activeOverlayId !== 'off'
-            ? { templateId: activeOverlayId, copy: overlayCopy, brandKit }
+            ? {
+                templateId: activeOverlayId,
+                copy: overlayCopy,
+                brandKit,
+                settings: overlaySettings,
+              }
             : null;
         const { exportCanvasPng } = await import('./export/png');
         await exportCanvasPng({
@@ -463,6 +470,7 @@ export function App() {
       overlayVisible,
       activeOverlayId,
       overlayCopy,
+      overlaySettings,
       brandKit,
       showToast,
     ],
@@ -477,6 +485,15 @@ export function App() {
         layers,
       );
       const activeLayer = layers.find((l) => l.id === selectedLayerId) ?? layers[0];
+      const overlay =
+        overlayVisible && activeOverlayId !== 'off'
+          ? {
+              templateId: activeOverlayId,
+              copy: overlayCopy,
+              brandKit,
+              settings: overlaySettings,
+            }
+          : null;
       const { downloadLayeredPsd } = await import('./export/psd');
       await downloadLayeredPsd({
         masterSource,
@@ -485,13 +502,26 @@ export function App() {
         width: baseSize.width,
         height: baseSize.height,
         filename: `STYLUSH-${activeLayer?.seed ?? 4091}.psd`,
+        overlay,
       });
       showToast('Exported layered PSD');
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'PSD export failed';
       showToast(`PSD export failed: ${msg}`);
     }
-  }, [masterSource, workingSource, layers, masksByLayerId, selectedLayerId, showToast]);
+  }, [
+    masterSource,
+    workingSource,
+    layers,
+    masksByLayerId,
+    selectedLayerId,
+    overlayVisible,
+    activeOverlayId,
+    overlayCopy,
+    overlaySettings,
+    brandKit,
+    showToast,
+  ]);
 
   const handleExportSvg = useCallback(async () => {
     if (!masterSource || !workingSource) return;
@@ -618,6 +648,35 @@ export function App() {
     [openToolInStudio, handleLoadGenreDemo, showToast],
   );
 
+  const handleOpenNaturePlate = useCallback(
+    async (plate: { effectId: string; imageUrl: string; title: string }) => {
+      const tool = getToolByEffectId(plate.effectId);
+      if (tool) {
+        openToolInStudio(tool.effectId ?? plate.effectId);
+        const path = buildToolPath(tool.slug);
+        if (window.location.pathname !== path) {
+          window.history.pushState(null, '', path);
+        }
+        document.title = getDocumentTitle({ view: 'studio', tool });
+      }
+      try {
+        const master = await loadBitmapFromUrl(plate.imageUrl);
+        const working = await normalizeWorkingBitmap(master, 1200);
+        setSources({
+          master,
+          working,
+          name: plate.title,
+          activeDemo: 'upload',
+        });
+        triggerScanAnimation();
+        showToast(`Opened ${plate.title} in Studio`);
+      } catch {
+        showToast('Opened effect in Studio');
+      }
+    },
+    [openToolInStudio, setSources, triggerScanAnimation, showToast],
+  );
+
   const handleExportRaster = useCallback(
     async (format: RasterExportFormat, scale: ExportScale, quality: number) => {
       if (!masterSource || !workingSource) return;
@@ -630,7 +689,12 @@ export function App() {
         const activeLayer = layers.find((l) => l.id === selectedLayerId) ?? layers[0];
         const overlay =
           overlayVisible && activeOverlayId !== 'off'
-            ? { templateId: activeOverlayId, copy: overlayCopy, brandKit }
+            ? {
+                templateId: activeOverlayId,
+                copy: overlayCopy,
+                brandKit,
+                settings: overlaySettings,
+              }
             : null;
         const { downloadRasterImage } = await import('./export/raster');
         const { actualFormat } = await downloadRasterImage({
@@ -666,6 +730,7 @@ export function App() {
       overlayVisible,
       activeOverlayId,
       overlayCopy,
+      overlaySettings,
       brandKit,
       showToast,
     ],
@@ -678,6 +743,7 @@ export function App() {
           onOpenTool={handleOpenTool}
           onOpenBlankStudio={handleOpenBlankStudio}
           onOpenGenreDemo={(g) => void handleOpenGenreDemo(g)}
+          onOpenNaturePlate={(p) => void handleOpenNaturePlate(p)}
         />
       ) : (
         <Suspense

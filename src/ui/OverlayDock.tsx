@@ -69,7 +69,7 @@ export function OverlayDock() {
             : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--bg-surface)]'
         }`}
       >
-        All cards
+        All plates
       </button>
 
       <div className="h-4 w-px bg-[var(--border-hairline)] mx-0.5" aria-hidden="true" />
@@ -82,7 +82,7 @@ export function OverlayDock() {
           checked={overlayVisible && activeOverlayId !== 'off'}
           onCheckedChange={(checked) => {
             if (checked && activeOverlayId === 'off') {
-              setActiveOverlayId('brand-guidelines');
+              setActiveOverlayId('swiss-poster');
             } else {
               setOverlayVisible(checked);
             }
