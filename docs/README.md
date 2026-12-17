@@ -8,7 +8,7 @@ Stylush is a free, offline-first, browser-only generative graphic-effect studio 
 | --- | --- |
 | Live feature status and blockers | [status.md](./status.md) |
 | Render pipeline, document model, and constraints | [architecture.md](./architecture.md) |
-| Architecture decision records | [adr/001-client-only-webgl2-and-worker-pipeline.md](./adr/001-client-only-webgl2-and-worker-pipeline.md) |
+| Architecture decision records | [ADR 001](./adr/001-client-only-webgl2-and-worker-pipeline.md), [ADR 002](./adr/002-deterministic-prng-and-versioned-presets.md) |
 | Recent work logs | [logs/README.md](./logs/README.md) |
 | Prompt templates and preset skill bundles | [PROMPT-TEMPLATES.md](./PROMPT-TEMPLATES.md) |
 | Visual tokens and theme rules | [../DESIGN.md](../DESIGN.md) |

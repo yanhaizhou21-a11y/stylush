@@ -25,12 +25,14 @@ Read `CLAUDE.md` for architecture constraints and `DESIGN.md` for visual tokens.
 
 ## 4. Agentic Workflow & Skill Router
 
-Load **only one skill per task**. Clear context between **Plan**, **Build**, and **Ship** phases.
+Select the matching preset bundle from `docs/PROMPT-TEMPLATES.md` (covers `pstack`, `ponytail`, `mattpacks`, `superpowers`, `emilkowalski/skills`, `antislop`, `ui-consistency`, `zero-slop-design`, `plan-frontier`, `icm-architect`, `gravitas`, and Stylush verification skills). Clear or compact context between **Plan**, **Build**, and **Ship** phases.
 
-| Task | Skill / Command | Rule |
+| Task | Preset / Skills | Rule |
 | --- | --- | --- |
-| New feature / unclear spec | `/grill-with-docs` | Resolve open questions and update ADRs/glossary before coding |
-| Implementing code | `/tdd` | Write a failing test first; test observable behavior |
-| Refactoring | `/improve-codebase-architecture` | Preserve existing behavior |
-| Docs / README / RFC | `technical-writing` + `no-ai-slop` | Strip AI filler |
-| Review & PR | `/code-review` then `/pr` | Diff against `main` |
+| New feature, unclear spec, or plan | `@PLAN-AND-GRILL` (`grill-with-docs`, `grilling`, `brainstorming`, `interrogate`, `writing-plans`, `plan-frontier`, `icm-architect`) | Resolve open questions and update ADRs before coding |
+| UI/UX, landing, and motion | `@UI-UX` / `@LANDING-UI` / `@MOTION-AUDIT` (`emil-design-eng`, `animate`, `choreograph`, `review-animations`, `antislop-ui`, `ui-consistency`, `ponytail`) | Follow `DESIGN.md` and `docs/PROMPT-TEMPLATES.md`; verify in browser |
+| New or updated effect | `@NEW-EFFECT` (`effect-lifecycle-audit`, `poteto-mode`, `tdd`, `ponytail`, `benchmark-checklist`) | Pass all 5 lifecycle gates before marking status READY |
+| Implementing or debugging code | `@STUDIO-STATE` / `@BUGFIX-ROOT` (`poteto-mode`, `tdd`, `systematic-debugging`, `correct`, `statechart`, `ponytail`, `superpowers`) | Write failing test first; trace root cause; keep minimal diff |
+| Refactoring | `@REFACTOR` (`improve-codebase-architecture`, `refactor-repeated-branching`, `ponytail-audit`, `subagent-driven-development`) | Preserve observable behavior and verify after each unit |
+| Docs, ADRs, or logs | `@DOCS-SYNC` (`technical-writing`, `no-ai-slop`, `pstack-unslop`, `daily-docs`) | Keep `docs/` lean and strip AI filler |
+| Review, verification, and PR | `@REVIEW-AND-SHIP` (`code-review`, `ponytail-review`, `no-comments`, `verification-before-completion`, `gravitas`, `pr`) | Verify build/tests against `main` before claiming done |
